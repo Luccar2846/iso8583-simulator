@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iso8583-simulator"
+version = "0.1.0"
+description = "Simulador local de mensajes ISO 8583"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.143,<0.144",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "hypothesis",
+    "import-linter",
+    "pyiso8583==4.0.1",
+    "httpx",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "iso8583sim"
+
+[[tool.importlinter.contracts]]
+name = "Features independientes"
+type = "independence"
+modules = [
+    "iso8583sim.features.codec",
+    "iso8583sim.features.generation",
+    "iso8583sim.features.export",
+]
+
+[[tool.importlinter.contracts]]
+name = "Shared no depende de capas superiores"
+type = "forbidden"
+source_modules = ["iso8583sim.shared"]
+forbidden_modules = ["iso8583sim.features", "iso8583sim.app"]
+
+[[tool.importlinter.contracts]]
+name = "Features no dependen de app"
+type = "forbidden"
+source_modules = ["iso8583sim.features"]
+forbidden_modules = ["iso8583sim.app"]

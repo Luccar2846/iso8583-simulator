@@ -1,0 +1,1 @@
+"""Feature de generación sintética."""

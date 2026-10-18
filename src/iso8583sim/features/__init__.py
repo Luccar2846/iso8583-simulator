@@ -1,0 +1,1 @@
+"""Features independientes del simulador."""
