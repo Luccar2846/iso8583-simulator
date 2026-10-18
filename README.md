@@ -35,3 +35,30 @@ curl http://127.0.0.1:8000/health
 ```
 
 La respuesta esperada es `{"status":"ok"}`. Para detener Uvicorn, usa `Ctrl+C`.
+
+## Instalación reproducible desde el lock
+
+### Windows (PowerShell)
+
+```powershell
+py -3.13 -m venv .venv-readme
+.\.venv-readme\Scripts\python -m pip install -r requirements-dev.lock.txt
+.\.venv-readme\Scripts\python -m pip install --no-deps -e .
+.\.venv-readme\Scripts\python -m pytest
+.\.venv-readme\Scripts\lint-imports
+```
+
+### Linux/macOS
+
+```sh
+python3.13 -m venv .venv-readme
+.venv-readme/bin/python -m pip install -r requirements-dev.lock.txt
+.venv-readme/bin/python -m pip install --no-deps -e .
+.venv-readme/bin/python -m pytest
+.venv-readme/bin/lint-imports
+```
+
+| Plataforma | Estado de verificación |
+|---|---|
+| Windows | Verificado (spec 002) |
+| Linux/macOS | No verificado |

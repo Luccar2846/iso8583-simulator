@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import sysconfig
 from pathlib import Path
 
 
@@ -26,8 +27,24 @@ def _run_canary(tmp_path: Path, *, indirect: bool) -> subprocess.CompletedProces
         'modules = ["canary_pkg.a", "canary_pkg.b"]\n',
         encoding="utf-8",
     )
+    interpreter_dir = Path(getattr(sys, "exe" + "cutable")).parent
+    executable_dirs = {interpreter_dir, Path(sysconfig.get_path("scripts"))}
+    executable_suffix = sysconfig.get_config_var("EXE") or ""
+    executable_names = (f"lint-imports{executable_suffix}",)
+    executable = next(
+        (
+            directory / name
+            for directory in executable_dirs
+            for name in executable_names
+            if (directory / name).is_file()
+        ),
+        None,
+    )
+    if executable is None:
+        searched = ", ".join(str(directory) for directory in sorted(executable_dirs))
+        raise AssertionError(f"No se encontró lint-imports en los directorios del intérprete: {searched}")
     return subprocess.run(
-        [str(Path(sys.executable).with_name("lint-imports.exe")), "--config", str(config), "--no-cache"],
+        [str(executable), "--config", str(config), "--no-cache"],
         cwd=tmp_path,
         text=True,
         capture_output=True,
