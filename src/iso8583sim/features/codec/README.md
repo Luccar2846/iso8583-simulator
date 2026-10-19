@@ -1,10 +1,13 @@
-"""ISO 8583 neutral profile codec usage.
+Este paquete ofrece un códec sintáctico para el perfil neutro ISO 8583:1987 del proyecto.
 
-The codec handles a syntactic subset of ISO 8583:1987 (MTI 0200, 0210,
-0400 and 0410), with ASCII fields and binary bitmaps. It does not implement
-network headers, framing, semantic validation or transaction generation.
-"""
+La API pública contiene `Message`, `encode(message) -> bytes` y `decode(data: bytes) -> Message`.
+Las entradas que incumplen el perfil producen `CodecError`.
 
-from iso8583sim.features.codec import CodecError, Message, decode, encode
+En el cable, el mensaje comienza con el MTI de cuatro dígitos ASCII.
+A continuación lleva el bitmap primario binario de ocho bytes.
+Cuando hay campos por encima del 64, el bitmap secundario binario añade otros ocho bytes.
+Los campos del perfil se codifican como valores ASCII en orden numérico.
 
-__all__ = ["CodecError", "Message", "decode", "encode"]
+El códec valida sintaxis: campos permitidos, presencia, longitud y caracteres.
+No incluye cabeceras de red, prefijos externos de longitud ni transporte.
+No valida semántica de negocio, por ejemplo Luhn, fechas reales o coherencia de importes.

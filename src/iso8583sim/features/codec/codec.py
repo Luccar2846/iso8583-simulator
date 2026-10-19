@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, NoReturn
 
 from .errors import CodecError
 from .message import Message
@@ -48,7 +48,7 @@ PROFILE: dict[int, FieldSpec] = {
 MTIS = ALL
 
 
-def _fail(message: str, field: int | None = None) -> None:
+def _fail(message: str, field: int | None = None) -> NoReturn:
     raise CodecError(message, field)
 
 
