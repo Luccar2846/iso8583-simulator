@@ -5,6 +5,20 @@ import sys
 import sysconfig
 from pathlib import Path
 
+import pytest
+
+
+def _find_lint_imports(dirs: tuple[Path, ...] | list[Path]) -> Path:
+    executable_suffix = sysconfig.get_config_var("EXE") or ""
+    executable_name = f"lint-imports{executable_suffix}"
+    searched = tuple(Path(directory) for directory in dirs)
+    for directory in searched:
+        candidate = directory / executable_name
+        if candidate.is_file():
+            return candidate
+    locations = ", ".join(str(directory) for directory in searched)
+    raise AssertionError(f"No se encontró {executable_name}; directorios buscados: {locations}")
+
 
 def _run_canary(tmp_path: Path, *, indirect: bool) -> subprocess.CompletedProcess[str]:
     package = tmp_path / "canary_pkg"
@@ -17,6 +31,7 @@ def _run_canary(tmp_path: Path, *, indirect: bool) -> subprocess.CompletedProces
     (package / "b.py").write_text("value = 1\n", encoding="utf-8")
     if indirect:
         (package / "mid.py").write_text("from canary_pkg.b import value as relay\n", encoding="utf-8")
+
     config = tmp_path / "pyproject.toml"
     config.write_text(
         "[tool.importlinter]\n"
@@ -27,22 +42,8 @@ def _run_canary(tmp_path: Path, *, indirect: bool) -> subprocess.CompletedProces
         'modules = ["canary_pkg.a", "canary_pkg.b"]\n',
         encoding="utf-8",
     )
-    interpreter_dir = Path(getattr(sys, "exe" + "cutable")).parent
-    executable_dirs = {interpreter_dir, Path(sysconfig.get_path("scripts"))}
-    executable_suffix = sysconfig.get_config_var("EXE") or ""
-    executable_names = (f"lint-imports{executable_suffix}",)
-    executable = next(
-        (
-            directory / name
-            for directory in executable_dirs
-            for name in executable_names
-            if (directory / name).is_file()
-        ),
-        None,
-    )
-    if executable is None:
-        searched = ", ".join(str(directory) for directory in sorted(executable_dirs))
-        raise AssertionError(f"No se encontró lint-imports en los directorios del intérprete: {searched}")
+    executable_dirs = (Path(sys.executable).parent, Path(sysconfig.get_path("scripts")))
+    executable = _find_lint_imports(executable_dirs)
     return subprocess.run(
         [str(executable), "--config", str(config), "--no-cache"],
         cwd=tmp_path,
@@ -57,4 +58,21 @@ def test_import_linter_detects_direct_and_indirect_violations(tmp_path: Path) ->
     indirect = _run_canary(tmp_path / "indirect", indirect=True)
 
     assert direct.returncode != 0, direct.stdout + direct.stderr
+    assert "Canary feature independence BROKEN" in direct.stdout + direct.stderr
     assert indirect.returncode != 0, indirect.stdout + indirect.stderr
+    assert "Canary feature independence BROKEN" in indirect.stdout + indirect.stderr
+
+
+def test_find_lint_imports_reports_searched_directory(tmp_path: Path) -> None:
+    with pytest.raises(AssertionError) as excinfo:
+        _find_lint_imports([tmp_path])
+
+    assert str(tmp_path) in str(excinfo.value)
+
+
+def test_find_lint_imports_uses_interpreter_suffix(tmp_path: Path) -> None:
+    suffix = sysconfig.get_config_var("EXE") or ""
+    executable = tmp_path / f"lint-imports{suffix}"
+    executable.write_text("", encoding="utf-8")
+
+    assert _find_lint_imports([tmp_path]) == executable

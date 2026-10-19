@@ -62,3 +62,7 @@ python3.13 -m venv .venv-readme
 |---|---|
 | Windows | Verificado (spec 002) |
 | Linux/macOS | No verificado |
+
+## Códec
+
+El paquete `iso8583sim.features.codec` ofrece `Message`, `encode(message) -> bytes` y `decode(data: bytes) -> Message`, además de `CodecError` para entradas inválidas. Implementa el perfil neutro ISO 8583:1987 con MTI 0200, 0210, 0400 y 0410, campos ASCII y bitmap binario. Es un códec sintáctico: no incluye cabecera ni framing de red y no valida semántica de negocio (por ejemplo, Luhn, fechas reales ni coherencia de importes).
