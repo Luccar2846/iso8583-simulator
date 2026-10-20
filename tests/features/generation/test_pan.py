@@ -119,7 +119,7 @@ def test_generate_pan_rejects_invalid_issuer(issuer):
     assert info.value.parameter == "issuer"
 
 
-@pytest.mark.parametrize("body", ["", "12a", "٣٣", "²", " 12", None, 123])
+@pytest.mark.parametrize("body", ["", "12a", "\u0663\u0663", "\u00b2", " 12", None, 123])
 def test_luhn_check_digit_rejects_invalid_body(body):
     with pytest.raises(InvalidParameterError) as info:
         luhn_check_digit(body)  # type: ignore[arg-type]
@@ -135,7 +135,7 @@ def test_invalid_parameter_error_is_value_error():
 
 @pytest.mark.parametrize(
     "value",
-    ["", "1", "abc", "٣٣", "4111 1111 1111 1111", None, 123],
+    ["", "1", "abc", "\u0663\u0663", "4111 1111 1111 1111", None, 123],
 )
 def test_is_luhn_valid_false(value):
     assert is_luhn_valid(value) is False  # type: ignore[arg-type]
@@ -153,8 +153,10 @@ def test_is_luhn_valid_false(value):
         pytest.param("9999980112345679", id="prefix_999998"),
         pytest.param("9999990412345676", id="issuer_04_not_in_catalog_luhn_valid"),
         pytest.param("9999990112345670", id="luhn_invalid"),
+        pytest.param("999999001234562", id="15_digits_prefix_issuer_and_luhn_valid"),
+        pytest.param("99999900123456788", id="17_digits_prefix_issuer_and_luhn_valid"),
         pytest.param("", id="empty"),
-        pytest.param("99999901123456٩٩", id="non_ascii_digits"),
+        pytest.param("99999901123456\u0669\u0669", id="non_ascii_digits"),
         pytest.param("999999011234567a", id="letter"),
     ],
 )
