@@ -1,4 +1,4 @@
-"""Reversos 0400/0410 vinculados a un lote: elige transacciones aprobadas y arma el par de cada una."""
+"""Reversos 0400/0410 vinculados a un lote: cancelaciones (void) y timeouts; arma el par de cada uno."""
 
 import random
 from dataclasses import dataclass
@@ -10,8 +10,12 @@ from iso8583sim.features.generation import InvalidParameterError
 
 REVERSAL_REQUEST_MTI = "0400"
 REVERSAL_RESPONSE_MTI = "0410"
+VOID_CAUSE = "void"
+TIMEOUT_CAUSE = "timeout"
+REVERSAL_CAUSE = VOID_CAUSE
 REVERSAL_DELAY = timedelta(seconds=60)
-REVERSAL_CAUSE = "void"
+TIMEOUT_DELAY = timedelta(seconds=30)
+_DELAYS = {VOID_CAUSE: REVERSAL_DELAY, TIMEOUT_CAUSE: TIMEOUT_DELAY}
 REVERSAL_RESPONSE_CODE = "00"
 MAX_PER_MILLE = 1000
 _COPIED_FIELDS = (2, 3, 4, 32, 37, 41, 42, 49)
@@ -31,7 +35,9 @@ class ReversalRecord:
     response_wire: bytes
 
 
-def _validate(records: object, seed: object, per_mille: object) -> None:
+def _validate(
+    records: object, seed: object, per_mille: object, timeout_per_mille: object
+) -> None:
     """Valida los parámetros en orden; el primero inválido gana."""
     if (
         type(records) is not tuple
@@ -46,6 +52,11 @@ def _validate(records: object, seed: object, per_mille: object) -> None:
     if type(per_mille) is not int or not 0 <= per_mille <= MAX_PER_MILLE:
         raise InvalidParameterError(
             f"per_mille debe ser un int entre 0 y {MAX_PER_MILLE}", parameter="per_mille"
+        )
+    if type(timeout_per_mille) is not int or not 0 <= timeout_per_mille <= MAX_PER_MILLE:
+        raise InvalidParameterError(
+            f"timeout_per_mille debe ser un int entre 0 y {MAX_PER_MILLE}",
+            parameter="timeout_per_mille",
         )
 
 
@@ -86,32 +97,52 @@ def _round_trip(message: Message) -> tuple[bool, bytes]:
         return False, b""
 
 
-def generate_reversals(
-    records: tuple[BatchRecord, ...], seed: int, per_mille: int
-) -> tuple[ReversalRecord, ...]:
-    """Genera reversos 0400/0410 de ``aprobadas * per_mille // 1000`` transacciones aprobadas.
+def _choose(
+    records: tuple[BatchRecord, ...], seed: int, per_mille: int, timeout_per_mille: int
+) -> dict[int, str]:
+    """Elige ``{original_index: causa}``: primero las cancelaciones y luego los timeouts.
 
-    Las elegidas son distintas, salen de ``random.Random(seed)`` y se devuelven en el orden del
-    lote. Se procesan todos los reversos; si alguno no hace la ida y vuelta por el códec se lanza
-    ``BatchError`` (sin resultado parcial). Si a una petición le falta un DE que se copia, se
-    propaga ``KeyError``.
+    Las cancelaciones salen de las aprobadas; los timeouts, de todas las que no fueron elegidas
+    como cancelación (aprobadas o declinadas). Una sola ``random.Random(seed)``, en ese orden.
     """
-    _validate(records, seed, per_mille)
-    eligible = [
+    rng = random.Random(seed)
+    approved = [
         index
         for index, record in enumerate(records)
         if record.transaction.response_code == APPROVED
     ]
-    count = len(eligible) * per_mille // MAX_PER_MILLE
-    chosen = sorted(random.Random(seed).sample(eligible, count))
+    voids = rng.sample(approved, len(approved) * per_mille // MAX_PER_MILLE)
+    chosen = dict.fromkeys(voids, VOID_CAUSE)
+    candidates = [index for index in range(len(records)) if index not in chosen]
+    timeouts = rng.sample(candidates, len(candidates) * timeout_per_mille // MAX_PER_MILLE)
+    chosen.update(dict.fromkeys(timeouts, TIMEOUT_CAUSE))
+    return chosen
+
+
+def generate_reversals(
+    records: tuple[BatchRecord, ...], seed: int, per_mille: int, timeout_per_mille: int = 0
+) -> tuple[ReversalRecord, ...]:
+    """Genera reversos 0400/0410 por cancelación (``void``) y por timeout (``timeout``).
+
+    Cancelaciones: ``aprobadas * per_mille // 1000``, entre las aprobadas. Timeouts:
+    ``candidatas * timeout_per_mille // 1000``, entre los registros no elegidos como cancelación
+    (aprobados o declinados); nadie se reversa dos veces. Todo sale de ``random.Random(seed)`` y
+    se devuelve por ``original_index`` ascendente. Se procesan todos los reversos; si alguno no
+    hace la ida y vuelta por el códec se lanza ``BatchError`` (``first_index`` es la posición en
+    la salida, sin resultado parcial). Si a una petición elegida le falta un DE que se copia, se
+    propaga ``KeyError``.
+    """
+    _validate(records, seed, per_mille, timeout_per_mille)
+    chosen = _choose(records, seed, per_mille, timeout_per_mille)
 
     total = len(records)
     result = []
     failed = 0
     first_index = -1
-    for position, original_index in enumerate(chosen):
+    for position, original_index in enumerate(sorted(chosen)):
         record = records[original_index]
-        moment = record.transaction.timestamp + REVERSAL_DELAY
+        cause = chosen[original_index]
+        moment = record.transaction.timestamp + _DELAYS[cause]
         stan = f"{(total + position) % 999_999 + 1:06d}"
         request, response = _build_messages(record, moment, stan)
         request_ok, request_wire = _round_trip(request)
@@ -124,7 +155,7 @@ def generate_reversals(
             ReversalRecord(
                 original_index,
                 moment,
-                REVERSAL_CAUSE,
+                cause,
                 request,
                 response,
                 request_wire,
