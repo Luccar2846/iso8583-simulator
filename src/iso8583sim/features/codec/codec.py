@@ -19,11 +19,11 @@ class FieldSpec:
     conditional_38: bool = False
 
 
-ALL = frozenset({"0200", "0210", "0400", "0410"})
-RESPONSES = frozenset({"0210", "0410"})
+ALL = frozenset({"0200", "0210", "0400", "0410", "0401", "0411"})
+RESPONSES = frozenset({"0210", "0410", "0411"})
 AUTH_RESPONSES = frozenset({"0210"})
 PURCHASE = frozenset({"0200"})
-REVERSAL = frozenset({"0400", "0410"})
+REVERSAL = frozenset({"0400", "0410", "0401", "0411"})
 PROFILE: dict[int, FieldSpec] = {
     2: FieldSpec("n", 19, "LL", ALL, ALL),
     3: FieldSpec("n", 6, None, ALL, ALL),
