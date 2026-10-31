@@ -50,3 +50,15 @@ name = "Features no dependen de app"
 type = "forbidden"
 source_modules = ["iso8583sim.features"]
 forbidden_modules = ["iso8583sim.app"]
+
+[[tool.importlinter.contracts]]
+name = "Exportacion de reversos no depende de la exportacion del lote"
+type = "forbidden"
+source_modules = ["iso8583sim.app.export_reversals"]
+forbidden_modules = ["iso8583sim.app.export"]
+
+[[tool.importlinter.contracts]]
+name = "Reversos no dependen de ninguna exportacion"
+type = "forbidden"
+source_modules = ["iso8583sim.app.reversals"]
+forbidden_modules = ["iso8583sim.app.export", "iso8583sim.features.export"]
