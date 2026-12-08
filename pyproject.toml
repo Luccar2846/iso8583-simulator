@@ -21,6 +21,9 @@ dev = [
     "httpx",
 ]
 
+[project.scripts]
+iso8583sim = "iso8583sim.app.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
