@@ -1,0 +1,143 @@
+"""Línea de comandos ``iso8583sim``: genera un lote determinista y lo exporta a JSON Lines.
+
+Solo hay un subcomando, ``lote``. No reimplementa nada: delega en la generación y la
+exportación de la biblioteca. Los reversos se exportan siempre con el esquema 3.
+
+Códigos de salida: 0 éxito; 2 error de uso o de parámetros; 3 destino no utilizable o error
+de escritura; 4 el lote no hace la ida y vuelta por el códec.
+"""
+
+import argparse
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from iso8583sim.app.batch import BatchError, generate_batch
+from iso8583sim.app.export import export_batch_jsonl
+from iso8583sim.app.export_reversals import export_reversals_jsonl
+from iso8583sim.app.reversals import generate_reversals
+from iso8583sim.features.export import ExportError
+from iso8583sim.features.generation import InvalidParameterError
+
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_DESTINATION = 3
+EXIT_BATCH = 4
+
+_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _parse_date(text: str) -> datetime:
+    """Convierte ``AAAA-MM-DD`` estricto (10 caracteres, dígitos ASCII, fecha real) a medianoche."""
+    if len(text) != 10 or _DATE_PATTERN.fullmatch(text) is None:
+        raise argparse.ArgumentTypeError(f"fecha no válida (se espera AAAA-MM-DD): {text!r}")
+    try:
+        return datetime(int(text[0:4]), int(text[5:7]), int(text[8:10]))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"fecha no válida: {text!r}") from exc
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """Arma el analizador de argumentos con el subcomando ``lote``."""
+    parser = argparse.ArgumentParser(prog="iso8583sim", description="Simulador ISO 8583")
+    subparsers = parser.add_subparsers(dest="comando", required=True, metavar="comando")
+    lote = subparsers.add_parser("lote", help="genera un lote (y sus reversos) y lo exporta")
+    lote.add_argument("--semilla", type=int, required=True)
+    lote.add_argument("--cantidad", type=int, required=True)
+    lote.add_argument("--inicio", type=_parse_date, required=True, metavar="AAAA-MM-DD")
+    lote.add_argument("--dias", type=int, default=7)
+    lote.add_argument("--salida", required=True)
+    lote.add_argument("--reversos-salida", default=None)
+    lote.add_argument("--reversos-por-mil", type=int, default=None)
+    lote.add_argument("--timeout-por-mil", type=int, default=None)
+    lote.add_argument("--reintento-por-mil", type=int, default=None)
+    lote.add_argument("--sobrescribir", action="store_true")
+    return parser
+
+
+def _fail(code: int, message: str) -> int:
+    """Escribe ``error: <mensaje>`` en stderr y devuelve el código."""
+    print(f"error: {message}", file=sys.stderr)
+    return code
+
+
+def _usage_error(args: argparse.Namespace) -> str | None:
+    """Fila 2: coherencia entre las opciones de reversos; devuelve el mensaje o ``None``."""
+    if (args.reversos_salida is None) != (args.reversos_por_mil is None):
+        return "--reversos-salida y --reversos-por-mil van juntas"
+    if args.reversos_salida is None:
+        if args.timeout_por_mil is not None:
+            return "--timeout-por-mil requiere --reversos-salida"
+        if args.reintento_por_mil is not None:
+            return "--reintento-por-mil requiere --reversos-salida"
+    return None
+
+
+def _destination_error(path: str, overwrite: bool) -> str | None:
+    """Fila 6: ``None`` si el destino es utilizable; si no, el motivo. No crea nada."""
+    destination = Path(path)
+    if not destination.parent.is_dir():
+        return f"el directorio padre no existe: {path}"
+    if destination.exists() and (not overwrite or not destination.is_file()):
+        return f"el destino ya existe y no se puede sobrescribir: {path}"
+    return None
+
+
+def _run_lote(args: argparse.Namespace) -> int:
+    """Ejecuta ``lote`` en el orden de validación del contrato (el primero que falla gana)."""
+    message = _usage_error(args)
+    if message is not None:
+        return _fail(EXIT_USAGE, message)
+    with_reversals = args.reversos_salida is not None
+    if with_reversals and Path(args.salida).resolve() == Path(args.reversos_salida).resolve():
+        return _fail(EXIT_USAGE, "--salida y --reversos-salida son el mismo destino")
+
+    try:
+        records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+        reversals = ()
+        if with_reversals:
+            reversals = generate_reversals(
+                records,
+                args.semilla,
+                args.reversos_por_mil,
+                args.timeout_por_mil or 0,
+                args.reintento_por_mil or 0,
+            )
+    except InvalidParameterError as exc:
+        return _fail(EXIT_USAGE, str(exc))
+    except BatchError as exc:
+        return _fail(EXIT_BATCH, str(exc))
+
+    destinations = [args.salida]
+    if with_reversals:
+        destinations.append(args.reversos_salida)
+    for destination in destinations:
+        message = _destination_error(destination, args.sobrescribir)
+        if message is not None:
+            return _fail(EXIT_DESTINATION, message)
+
+    lines = []
+    try:
+        written = export_batch_jsonl(args.salida, records, args.sobrescribir)
+        lines.append(f"lote: {written} -> {args.salida}")
+        if with_reversals:
+            written = export_reversals_jsonl(
+                args.reversos_salida, reversals, args.sobrescribir, schema_version=3
+            )
+            lines.append(f"reversos: {written} -> {args.reversos_salida}")
+    except ExportError as exc:
+        return _fail(EXIT_DESTINATION, str(exc))
+    for line in lines:
+        print(line)
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Punto de entrada: devuelve el código de salida (argparse puede lanzar ``SystemExit``)."""
+    args = _build_parser().parse_args(argv)
+    return _run_lote(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
