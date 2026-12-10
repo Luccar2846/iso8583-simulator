@@ -65,3 +65,18 @@ name = "Reversos no dependen de ninguna exportacion"
 type = "forbidden"
 source_modules = ["iso8583sim.app.reversals"]
 forbidden_modules = ["iso8583sim.app.export", "iso8583sim.features.export"]
+
+[[tool.importlinter.contracts]]
+name = "Autorizador solo depende del codec"
+type = "forbidden"
+source_modules = ["iso8583sim.app.authorizer"]
+forbidden_modules = [
+    "iso8583sim.features.generation",
+    "iso8583sim.features.export",
+    "iso8583sim.app.batch",
+    "iso8583sim.app.export",
+    "iso8583sim.app.export_reversals",
+    "iso8583sim.app.reversals",
+    "iso8583sim.app.cli",
+    "iso8583sim.app.main",
+]
