@@ -62,3 +62,6 @@ name = "Reversos no dependen de ninguna exportacion"
 type = "forbidden"
 source_modules = ["iso8583sim.app.reversals"]
 forbidden_modules = ["iso8583sim.app.export", "iso8583sim.features.export"]
+
+[project.scripts]
+iso8583sim = "iso8583sim.app.cli:main"
