@@ -4,7 +4,7 @@ import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from iso8583sim.app.batch import APPROVED, BatchError, BatchRecord
+from iso8583sim.usecases.batch import APPROVED, BatchError, BatchRecord
 from iso8583sim.features.codec import CodecError, Message, decode, encode
 from iso8583sim.features.generation import InvalidParameterError
 

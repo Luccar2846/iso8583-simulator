@@ -6,9 +6,9 @@ from datetime import datetime
 
 import pytest
 
-from iso8583sim.app import reversals
-from iso8583sim.app.batch import BatchError, BatchRecord, generate_batch, transaction_to_messages
-from iso8583sim.app.reversals import ReversalRecord, generate_reversals
+from iso8583sim.usecases import reversals
+from iso8583sim.usecases.batch import BatchError, BatchRecord, generate_batch, transaction_to_messages
+from iso8583sim.usecases.reversals import ReversalRecord, generate_reversals
 from iso8583sim.features.codec import CodecError, Message, decode, encode
 from iso8583sim.features.generation import ACCEPTORS, InvalidParameterError, Transaction
 from iso8583sim.features.generation import build_card_pool

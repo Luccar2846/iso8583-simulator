@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 import pytest
 
-from iso8583sim.app.authorizer import (
+from iso8583sim.usecases.authorizer import (
     Account,
     Authorizer,
     InvalidAccountError,

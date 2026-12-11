@@ -5,8 +5,10 @@ import os
 from collections.abc import Iterable
 from pathlib import Path
 
+from iso8583sim.shared import Iso8583SimError
 
-class ExportError(Exception):
+
+class ExportError(Iso8583SimError):
     """La exportación no se pudo realizar; ``parameter`` nombra el argumento inválido, si aplica."""
 
     def __init__(self, message: str, parameter: str | None = None) -> None:
