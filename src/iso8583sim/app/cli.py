@@ -13,10 +13,10 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from iso8583sim.app.batch import BatchError, generate_batch
-from iso8583sim.app.export import export_batch_jsonl
-from iso8583sim.app.export_reversals import export_reversals_jsonl
-from iso8583sim.app.reversals import generate_reversals
+from iso8583sim.usecases.batch import BatchError, generate_batch
+from iso8583sim.usecases.export import export_batch_jsonl
+from iso8583sim.usecases.export_reversals import export_reversals_jsonl
+from iso8583sim.usecases.reversals import generate_reversals
 from iso8583sim.features.export import ExportError
 from iso8583sim.features.generation import InvalidParameterError
 

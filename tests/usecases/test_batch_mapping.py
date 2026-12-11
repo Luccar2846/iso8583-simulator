@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from iso8583sim.app.batch import transaction_to_messages
+from iso8583sim.usecases.batch import transaction_to_messages
 from iso8583sim.features.codec import Message
 from iso8583sim.features.generation import ACCEPTORS, Transaction, build_card_pool
 

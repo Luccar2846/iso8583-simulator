@@ -11,6 +11,7 @@ from iso8583sim.features.generation import (
     build_card_pool,
     generate_transactions,
 )
+from iso8583sim.shared import Iso8583SimError
 
 REQUEST_MTI = "0200"
 RESPONSE_MTI = "0210"
@@ -28,7 +29,7 @@ class BatchRecord:
     response_wire: bytes
 
 
-class BatchError(Exception):
+class BatchError(Iso8583SimError):
     """Algún registro del lote no hizo la ida y vuelta por el códec."""
 
     def __init__(self, failed: int, total: int, first_index: int) -> None:

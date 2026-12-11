@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from iso8583sim.features.codec import CodecError, Message, encode
+from iso8583sim.shared import Iso8583SimError
 
 STATUSES = ("active", "blocked", "lost", "stolen")
 
@@ -26,7 +27,7 @@ class Account:
     atm_daily_limit: int
 
 
-class InvalidAccountError(ValueError):
+class InvalidAccountError(Iso8583SimError, ValueError):
     """Una cuenta (o la tupla de cuentas) no cumple la validación."""
 
     def __init__(self, message: str, index: int | None, field: str) -> None:
@@ -35,7 +36,7 @@ class InvalidAccountError(ValueError):
         self.field = field
 
 
-class InvalidRequestError(ValueError):
+class InvalidRequestError(Iso8583SimError, ValueError):
     """La petición no es un 0200 válido para el códec."""
 
 

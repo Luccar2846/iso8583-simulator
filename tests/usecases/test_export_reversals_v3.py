@@ -6,9 +6,9 @@ from datetime import datetime
 
 import pytest
 
-from iso8583sim.app.batch import generate_batch
-from iso8583sim.app.export_reversals import export_reversals_jsonl, reversal_to_dict
-from iso8583sim.app.reversals import ReversalRecord, generate_reversals
+from iso8583sim.usecases.batch import generate_batch
+from iso8583sim.usecases.export_reversals import export_reversals_jsonl, reversal_to_dict
+from iso8583sim.usecases.reversals import ReversalRecord, generate_reversals
 from iso8583sim.features.codec import Message
 from iso8583sim.features.export import ExportError
 

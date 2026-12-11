@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from iso8583sim.app.authorizer import (
+from iso8583sim.usecases.authorizer import (
     STATUSES,
     Account,
     Authorizer,

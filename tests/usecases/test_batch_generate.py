@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from iso8583sim.app import batch
-from iso8583sim.app.batch import BatchError, BatchRecord, generate_batch, transaction_to_messages
+from iso8583sim.usecases import batch
+from iso8583sim.usecases.batch import BatchError, BatchRecord, generate_batch, transaction_to_messages
 from iso8583sim.features.codec import CodecError, Message
 from iso8583sim.features.codec import encode as real_encode
 from iso8583sim.features.generation import (
@@ -129,7 +129,7 @@ def test_seed_reaches_the_transactions_with_a_fixed_pool() -> None:
 def test_same_digest_across_processes_with_different_hash_seeds() -> None:
     code = (
         "import datetime, hashlib;"
-        "from iso8583sim.app.batch import generate_batch;"
+        "from iso8583sim.usecases.batch import generate_batch;"
         "b = generate_batch(7, 80, datetime.datetime(2026, 3, 2));"
         "h = hashlib.sha256(b''.join(r.request_wire + r.response_wire for r in b));"
         "print(h.hexdigest())"

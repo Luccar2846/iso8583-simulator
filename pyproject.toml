@@ -34,6 +34,17 @@ testpaths = ["tests"]
 root_package = "iso8583sim"
 
 [[tool.importlinter.contracts]]
+name = "Capas del paquete"
+type = "layers"
+containers = ["iso8583sim"]
+layers = [
+    "app",
+    "usecases",
+    "features",
+    "shared",
+]
+
+[[tool.importlinter.contracts]]
 name = "Features independientes"
 type = "independence"
 modules = [
@@ -43,40 +54,11 @@ modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Shared no depende de capas superiores"
-type = "forbidden"
-source_modules = ["iso8583sim.shared"]
-forbidden_modules = ["iso8583sim.features", "iso8583sim.app"]
-
-[[tool.importlinter.contracts]]
-name = "Features no dependen de app"
-type = "forbidden"
-source_modules = ["iso8583sim.features"]
-forbidden_modules = ["iso8583sim.app"]
-
-[[tool.importlinter.contracts]]
-name = "Exportacion de reversos no depende de la exportacion del lote"
-type = "forbidden"
-source_modules = ["iso8583sim.app.export_reversals"]
-forbidden_modules = ["iso8583sim.app.export"]
-
-[[tool.importlinter.contracts]]
-name = "Reversos no dependen de ninguna exportacion"
-type = "forbidden"
-source_modules = ["iso8583sim.app.reversals"]
-forbidden_modules = ["iso8583sim.app.export", "iso8583sim.features.export"]
-
-[[tool.importlinter.contracts]]
-name = "Autorizador solo depende del codec"
-type = "forbidden"
-source_modules = ["iso8583sim.app.authorizer"]
-forbidden_modules = [
-    "iso8583sim.features.generation",
-    "iso8583sim.features.export",
-    "iso8583sim.app.batch",
-    "iso8583sim.app.export",
-    "iso8583sim.app.export_reversals",
-    "iso8583sim.app.reversals",
-    "iso8583sim.app.cli",
-    "iso8583sim.app.main",
+name = "Casos de uso por capas"
+type = "layers"
+containers = ["iso8583sim.usecases"]
+layers = [
+    "export | export_reversals",
+    "reversals",
+    "batch | authorizer",
 ]

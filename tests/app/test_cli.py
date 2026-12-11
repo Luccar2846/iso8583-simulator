@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 from iso8583sim.app import cli
-from iso8583sim.app.batch import BatchError, generate_batch
-from iso8583sim.app.export import export_batch_jsonl
-from iso8583sim.app.export_reversals import export_reversals_jsonl
-from iso8583sim.app.reversals import generate_reversals
+from iso8583sim.usecases.batch import BatchError, generate_batch
+from iso8583sim.usecases.export import export_batch_jsonl
+from iso8583sim.usecases.export_reversals import export_reversals_jsonl
+from iso8583sim.usecases.reversals import generate_reversals
 
 BASE = ["lote", "--semilla", "42", "--cantidad", "400", "--inicio", "2026-03-01"]
 

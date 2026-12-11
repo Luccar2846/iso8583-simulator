@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from iso8583sim.app.reversals import RETRY_CAUSE, ReversalRecord
+from iso8583sim.usecases.reversals import RETRY_CAUSE, ReversalRecord
 from iso8583sim.features.codec import Message
 from iso8583sim.features.export import ExportError, write_jsonl
 
