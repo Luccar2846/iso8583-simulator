@@ -12,6 +12,7 @@ from iso8583sim.features.generation.errors import InvalidParameterError
 
 MAX_BATCH_SIZE = 100_000
 MAX_WINDOW_DAYS = 31
+WINDOW_LIMIT = datetime(9999, 12, 31)
 MIN_AMOUNT = 500
 MAX_AMOUNT = 1_000_000
 
@@ -104,6 +105,10 @@ def _validate(pool: object, seed: object, count: object, start: object, days: ob
     if type(days) is not int or not 1 <= days <= MAX_WINDOW_DAYS:
         raise InvalidParameterError(
             f"days debe ser un int entre 1 y {MAX_WINDOW_DAYS}", parameter="days"
+        )
+    if (WINDOW_LIMIT - start).days < days:
+        raise InvalidParameterError(
+            "la ventana debe terminar a más tardar el 9999-12-30", parameter="days"
         )
 
 
