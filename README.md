@@ -78,7 +78,7 @@ La composición entre features ocurre en `usecases`, nunca dentro de `features`.
 
 - `Capas del paquete`: impide que una capa importe de otra superior (por ejemplo, `shared` de `usecases` o `features` de `app`).
 - `Features independientes`: impide que el códec, la generación y la exportación se importen entre sí.
-- `Casos de uso por capas`: ordena los casos de uso (`batch` y `authorizer` arriba, `reversals` en medio, `export` y `export_reversals` abajo) e impide los imports hacia arriba.
+- `Casos de uso por capas`: ordena los casos de uso (`export` y `export_reversals` arriba, `reversals` en medio, `batch` y `authorizer` abajo) e impide los imports hacia arriba.
 - `Autorizador solo depende del codec`: impide que el autorizador importe la generación o la exportación.
 - `Reversos no dependen de ninguna exportacion`: impide que los reversos importen `iso8583sim.features.export`.
 
