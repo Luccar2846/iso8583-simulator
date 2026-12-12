@@ -4,15 +4,21 @@ Solo hay un subcomando, ``lote``. No reimplementa nada: delega en la generación
 exportación de la biblioteca. Los reversos se exportan siempre con el esquema 3.
 
 Códigos de salida: 0 éxito; 2 error de uso o de parámetros; 3 destino no utilizable o error
-de escritura; 4 el lote no hace la ida y vuelta por el códec.
+de escritura; 4 el lote no hace la ida y vuelta por el códec; 5 error propio no previsto
+(una sola línea en stderr); 1 error interno (un bug): una línea en stderr y la traza completa
+en un archivo de log (directorio de ``ISO8583SIM_LOG_DIR`` o ``<temporal>/iso8583sim``).
 """
 
 import argparse
+import os
 import re
 import sys
+import tempfile
+import traceback
 from datetime import datetime
 from pathlib import Path
 
+from iso8583sim.shared import Iso8583SimError
 from iso8583sim.usecases.batch import BatchError, generate_batch
 from iso8583sim.usecases.export import export_batch_jsonl
 from iso8583sim.usecases.export_reversals import export_reversals_jsonl
@@ -21,9 +27,12 @@ from iso8583sim.features.export import ExportError
 from iso8583sim.features.generation import InvalidParameterError
 
 EXIT_OK = 0
+EXIT_INTERNAL = 1
 EXIT_USAGE = 2
 EXIT_DESTINATION = 3
 EXIT_BATCH = 4
+EXIT_UNEXPECTED = 5
+LOG_DIR_ENV = "ISO8583SIM_LOG_DIR"
 
 _DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -76,12 +85,27 @@ def _usage_error(args: argparse.Namespace) -> str | None:
 
 def _destination_error(path: str, overwrite: bool) -> str | None:
     """Fila 6: ``None`` si el destino es utilizable; si no, el motivo. No crea nada."""
+    if path == "":
+        return "el destino no puede estar vacío"
+    if "\x00" in path:
+        return f"el destino contiene el carácter NUL: {path!r}"
     destination = Path(path)
-    if not destination.parent.is_dir():
-        return f"el directorio padre no existe: {path}"
-    if destination.exists() and (not overwrite or not destination.is_file()):
-        return f"el destino ya existe y no se puede sobrescribir: {path}"
+    try:
+        if not destination.parent.is_dir():
+            return f"el directorio padre no existe: {path}"
+        if destination.exists() and (not overwrite or not destination.is_file()):
+            return f"el destino ya existe y no se puede sobrescribir: {path}"
+    except OSError as exc:
+        return f"el destino no es utilizable: {path!r}: {exc}"
     return None
+
+
+def _same_destination(first: str, second: str) -> bool:
+    """``True`` si ambas rutas se resuelven al mismo destino; si no se pueden resolver, ``False``."""
+    try:
+        return Path(first).resolve() == Path(second).resolve()
+    except (OSError, ValueError):
+        return False
 
 
 def _run_lote(args: argparse.Namespace) -> int:
@@ -90,7 +114,7 @@ def _run_lote(args: argparse.Namespace) -> int:
     if message is not None:
         return _fail(EXIT_USAGE, message)
     with_reversals = args.reversos_salida is not None
-    if with_reversals and Path(args.salida).resolve() == Path(args.reversos_salida).resolve():
+    if with_reversals and _same_destination(args.salida, args.reversos_salida):
         return _fail(EXIT_USAGE, "--salida y --reversos-salida son el mismo destino")
 
     try:
@@ -133,10 +157,43 @@ def _run_lote(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _write_log(text: str) -> str | None:
+    """Escribe ``text`` en un archivo nuevo del directorio de logs; devuelve su ruta o ``None``."""
+    configured = os.environ.get(LOG_DIR_ENV)
+    log_dir = Path(configured) if configured else Path(tempfile.gettempdir()) / "iso8583sim"
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        descriptor, name = tempfile.mkstemp(prefix="error-", suffix=".log", dir=log_dir)
+        with os.fdopen(descriptor, "w", encoding="utf-8", errors="backslashreplace") as handle:
+            handle.write(text)
+    except OSError:
+        return None
+    return name
+
+
+def _internal_error(exc: Exception) -> int:
+    """Error interno: traza al log y una línea en stderr (si no hay log, la traza va a stderr)."""
+    text = "".join(traceback.format_exception(exc))
+    detail = " ".join(str(exc).splitlines()).encode("utf-8", "backslashreplace").decode("utf-8")
+    summary = f"error: interno (no previsto): {type(exc).__name__}: {detail}"
+    log_path = _write_log(text)
+    if log_path is None:
+        print(text, end="" if text.endswith("\n") else "\n", file=sys.stderr)
+        print(f"{summary}; no se pudo escribir el log", file=sys.stderr)
+    else:
+        print(f"{summary}; detalle en {log_path}", file=sys.stderr)
+    return EXIT_INTERNAL
+
+
 def main(argv: list[str] | None = None) -> int:
     """Punto de entrada: devuelve el código de salida (argparse puede lanzar ``SystemExit``)."""
     args = _build_parser().parse_args(argv)
-    return _run_lote(args)
+    try:
+        return _run_lote(args)
+    except Iso8583SimError as exc:
+        return _fail(EXIT_UNEXPECTED, str(exc))
+    except Exception as exc:
+        return _internal_error(exc)
 
 
 if __name__ == "__main__":

@@ -45,6 +45,7 @@ from iso8583sim.features.generation.transactions import (
     POS_SIGMA,
     PROCESSING_CODE,
     RESPONSE_WEIGHTS,
+    WINDOW_LIMIT,
     Transaction,
     generate_transactions,
 )
@@ -80,6 +81,7 @@ __all__ = [
     "PROCESSING_CODE",
     "RESPONSE_WEIGHTS",
     "SYNTHETIC_PREFIX",
+    "WINDOW_LIMIT",
     "Acceptor",
     "Card",
     "Channel",

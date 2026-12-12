@@ -24,13 +24,18 @@ def _validate_destination(path: object, overwrite: object) -> Path:
         raise ExportError("path no puede ser un texto vacío", parameter="path")
     if type(overwrite) is not bool:
         raise ExportError("overwrite debe ser un bool", parameter="overwrite")
+    if "\x00" in str(path):
+        raise ExportError("path no puede contener el carácter NUL", parameter="path")
     destination = Path(path)
-    if not destination.parent.is_dir():
-        raise ExportError("el directorio padre de path no existe", parameter="path")
-    if destination.exists() and (not overwrite or not destination.is_file()):
-        raise ExportError(
-            "el destino ya existe (y no se puede o no se debe sobrescribir)", parameter="path"
-        )
+    try:
+        if not destination.parent.is_dir():
+            raise ExportError("el directorio padre de path no existe", parameter="path")
+        if destination.exists() and (not overwrite or not destination.is_file()):
+            raise ExportError(
+                "el destino ya existe (y no se puede o no se debe sobrescribir)", parameter="path"
+            )
+    except OSError as exc:
+        raise ExportError(f"path no es utilizable: {exc}", parameter="path") from exc
     return destination
 
 
