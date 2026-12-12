@@ -1,6 +1,6 @@
 # iso8583-simulator
 
-Esqueleto inicial local de un simulador ISO 8583. La API mínima expone `GET /health` en loopback.
+Simulador local de ISO 8583 con datos sintéticos: genera lotes deterministas de transacciones 0200/0210 y sus reversos (0400/0410), los exporta a JSON Lines con la CLI `iso8583sim lote` y ofrece un autorizador por reglas. La API mínima expone `GET /health` en loopback.
 
 ## Windows (PowerShell)
 
@@ -62,6 +62,48 @@ python3.13 -m venv .venv-readme
 |---|---|
 | Windows | Verificado (spec 002) |
 | Linux/macOS | No verificado |
+
+## Arquitectura
+
+Las capas, de mayor a menor, son `app > usecases > features > shared`; una capa solo importa de las de su derecha:
+
+- `iso8583sim.app`: puntos de entrada (la CLI `iso8583sim` y la API con `GET /health`).
+- `iso8583sim.usecases`: casos de uso (lote, reversos, autorizador y exportaciones).
+- `iso8583sim.features`: funcionalidades independientes entre sí (códec, generación y exportación).
+- `iso8583sim.shared`: elementos comunes a todas las capas; hoy, la raíz de errores `Iso8583SimError`.
+
+La composición entre features ocurre en `usecases`, nunca dentro de `features`.
+
+`lint-imports` hace cumplir cinco contratos:
+
+- `Capas del paquete`: impide que una capa importe de otra superior (por ejemplo, `shared` de `usecases` o `features` de `app`).
+- `Features independientes`: impide que el códec, la generación y la exportación se importen entre sí.
+- `Casos de uso por capas`: ordena los casos de uso (`batch` y `authorizer` arriba, `reversals` en medio, `export` y `export_reversals` abajo) e impide los imports hacia arriba.
+- `Autorizador solo depende del codec`: impide que el autorizador importe la generación o la exportación.
+- `Reversos no dependen de ninguna exportacion`: impide que los reversos importen `iso8583sim.features.export`.
+
+Cada contrato tiene un canario en `tests/architecture/test_contracts_canary.py`: copia el código, agrega un import prohibido y comprueba que `lint-imports` rompe exactamente ese contrato.
+
+## CLI
+
+```sh
+.venv/bin/iso8583sim lote --semilla 42 --cantidad 100 --inicio 2026-01-01 --dias 7 \
+  --salida lote.jsonl --reversos-salida reversos.jsonl --reversos-por-mil 50 \
+  --timeout-por-mil 10 --reintento-por-mil 10 --sobrescribir
+```
+
+Opciones: `--semilla`, `--cantidad`, `--inicio AAAA-MM-DD` y `--salida` son obligatorias; `--dias` (7 por defecto), `--reversos-salida`, `--reversos-por-mil`, `--timeout-por-mil`, `--reintento-por-mil` y `--sobrescribir` son opcionales.
+
+Códigos de salida:
+
+- `0`: éxito.
+- `1`: error interno; una línea en stderr y la traza completa en un archivo `error-*.log`.
+- `2`: error de uso o de parámetros.
+- `3`: destino no utilizable o error de escritura.
+- `4`: el lote no hace la ida y vuelta por el códec.
+- `5`: error propio no previsto (una sola línea en stderr).
+
+Los logs de error se escriben en el directorio indicado por la variable `ISO8583SIM_LOG_DIR` o, si no existe, en `<temporal>/iso8583sim`.
 
 ## Códec
 
