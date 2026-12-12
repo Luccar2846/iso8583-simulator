@@ -62,3 +62,18 @@ layers = [
     "reversals",
     "batch | authorizer",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Autorizador solo depende del codec"
+type = "forbidden"
+source_modules = ["iso8583sim.usecases.authorizer"]
+forbidden_modules = [
+    "iso8583sim.features.generation",
+    "iso8583sim.features.export",
+]
+
+[[tool.importlinter.contracts]]
+name = "Reversos no dependen de ninguna exportacion"
+type = "forbidden"
+source_modules = ["iso8583sim.usecases.reversals"]
+forbidden_modules = ["iso8583sim.features.export"]
