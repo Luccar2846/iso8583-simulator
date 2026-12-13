@@ -68,21 +68,22 @@ python3.13 -m venv .venv-readme
 Las capas, de mayor a menor, son `app > usecases > features > shared`; una capa solo importa de las de su derecha:
 
 - `iso8583sim.app`: puntos de entrada (la CLI `iso8583sim` y la API con `GET /health`).
-- `iso8583sim.usecases`: casos de uso (lote, reversos, autorizador y exportaciones).
+- `iso8583sim.usecases`: casos de uso (lote, reversos, autorizador, autorización del lote y exportaciones).
 - `iso8583sim.features`: funcionalidades independientes entre sí (códec, generación y exportación).
 - `iso8583sim.shared`: elementos comunes a todas las capas; hoy, la raíz de errores `Iso8583SimError`.
 
 La composición entre features ocurre en `usecases`, nunca dentro de `features`.
 
-`lint-imports` hace cumplir cinco contratos:
+`lint-imports` hace cumplir seis contratos:
 
 - `Capas del paquete`: impide que una capa importe de otra superior (por ejemplo, `shared` de `usecases` o `features` de `app`).
 - `Features independientes`: impide que el códec, la generación y la exportación se importen entre sí.
-- `Casos de uso por capas`: ordena los casos de uso (`export` y `export_reversals` arriba, `reversals` en medio, `batch` y `authorizer` abajo) e impide los imports hacia arriba.
+- `Casos de uso por capas`: ordena los casos de uso (`export` y `export_reversals` arriba, `reversals` y `batch_authorization` en medio, `batch` y `authorizer` abajo; los de un mismo nivel no se importan entre sí) e impide los imports hacia arriba.
 - `Autorizador solo depende del codec`: impide que el autorizador importe la generación o la exportación.
 - `Reversos no dependen de ninguna exportacion`: impide que los reversos importen `iso8583sim.features.export`.
+- `Autorizacion del lote no depende de ninguna exportacion`: impide que la autorización del lote importe `iso8583sim.features.export`.
 
-Cada contrato tiene un canario en `tests/architecture/test_contracts_canary.py`: copia el código, agrega un import prohibido y comprueba que `lint-imports` rompe exactamente ese contrato.
+Cada contrato tiene al menos un canario en `tests/architecture/test_contracts_canary.py`: copia el código, agrega un import prohibido y comprueba que `lint-imports` rompe exactamente los contratos esperados (uno solo, salvo que el import alcance por transitividad otro módulo vigilado).
 
 ## CLI
 
