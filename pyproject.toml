@@ -59,7 +59,7 @@ type = "layers"
 containers = ["iso8583sim.usecases"]
 layers = [
     "export | export_reversals",
-    "reversals",
+    "reversals | batch_authorization",
     "batch | authorizer",
 ]
 
@@ -76,4 +76,10 @@ forbidden_modules = [
 name = "Reversos no dependen de ninguna exportacion"
 type = "forbidden"
 source_modules = ["iso8583sim.usecases.reversals"]
+forbidden_modules = ["iso8583sim.features.export"]
+
+[[tool.importlinter.contracts]]
+name = "Autorizacion del lote no depende de ninguna exportacion"
+type = "forbidden"
+source_modules = ["iso8583sim.usecases.batch_authorization"]
 forbidden_modules = ["iso8583sim.features.export"]

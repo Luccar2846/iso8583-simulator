@@ -1,4 +1,4 @@
-"""Canarios de los cinco contratos de import-linter del proyecto.
+"""Canarios de los seis contratos de import-linter del proyecto.
 
 Cada caso copia ``src`` y ``pyproject.toml`` a ``tmp_path``, agrega un import prohibido a la
 copia y comprueba que ``lint-imports`` rompe exactamente el contrato esperado. Nunca se
@@ -24,10 +24,12 @@ FEATURES = "Features independientes"
 USECASES = "Casos de uso por capas"
 AUTORIZADOR = "Autorizador solo depende del codec"
 REVERSOS = "Reversos no dependen de ninguna exportacion"
-TODOS = (CAPAS, FEATURES, USECASES, AUTORIZADOR, REVERSOS)
+LOTE = "Autorizacion del lote no depende de ninguna exportacion"
+TODOS = (CAPAS, FEATURES, USECASES, AUTORIZADOR, REVERSOS, LOTE)
 
 # (relación, módulo de origen, módulo destino importado, contrato que debe romperse).
-# Los pares se eligieron porque rompen un solo contrato (los imports son transitivos):
+# Los pares se eligieron porque rompen un solo contrato (los imports son transitivos), salvo
+# ``authorizer->export``, que alcanza ``batch_authorization`` y rompe dos:
 # ``shared`` → ``usecases`` usa un módulo nuevo de la copia que nadie importa, porque
 # cualquier módulo existente de ``shared`` es alcanzable desde las features y rompería
 # también ``Features independientes``.
@@ -51,8 +53,37 @@ CASOS = [
         "iso8583sim.features.generation",
         AUTORIZADOR,
     ),
-    ("authorizer->export", "usecases/authorizer.py", "iso8583sim.features.export", AUTORIZADOR),
-    ("reversals->export", "usecases/reversals.py", "iso8583sim.features.export", REVERSOS),
+    (
+        "authorizer->export",
+        "usecases/authorizer.py",
+        "iso8583sim.features.export",
+        (AUTORIZADOR, LOTE),
+    ),
+    ("reversals->export", "usecases/reversals.py", "iso8583sim.features.export", (REVERSOS,)),
+    (
+        "batch_authorization->export",
+        "usecases/batch_authorization.py",
+        "iso8583sim.features.export",
+        (LOTE,),
+    ),
+    (
+        "batch->batch_authorization",
+        "usecases/batch.py",
+        "iso8583sim.usecases.batch_authorization",
+        (USECASES,),
+    ),
+    (
+        "reversals->batch_authorization",
+        "usecases/reversals.py",
+        "iso8583sim.usecases.batch_authorization",
+        (USECASES,),
+    ),
+    (
+        "batch_authorization->reversals",
+        "usecases/batch_authorization.py",
+        "iso8583sim.usecases.reversals",
+        (USECASES,),
+    ),
 ]
 
 
@@ -97,12 +128,12 @@ def _estados(output: str) -> dict[str, str]:
     }
 
 
-def test_control_copia_sin_cambios_cumple_los_cinco_contratos(tmp_path: Path) -> None:
+def test_control_copia_sin_cambios_cumple_los_seis_contratos(tmp_path: Path) -> None:
     result = _run(_copy_project(tmp_path))
     output = result.stdout + result.stderr
 
     assert result.returncode == 0, output
-    assert "Contracts: 5 kept, 0 broken." in output
+    assert "Contracts: 6 kept, 0 broken." in output
     assert _estados(output) == {name: "KEPT" for name in TODOS}
 
 
@@ -112,7 +143,7 @@ def test_control_copia_sin_cambios_cumple_los_cinco_contratos(tmp_path: Path) ->
     ids=[caso[0] for caso in CASOS],
 )
 def test_import_prohibido_rompe_exactamente_su_contrato(
-    tmp_path: Path, relation: str, origin: str, target: str, contract: str
+    tmp_path: Path, relation: str, origin: str, target: str, contract: str | tuple[str, ...]
 ) -> None:
     copy = _copy_project(tmp_path)
     module = copy / "src" / "iso8583sim" / origin
@@ -122,9 +153,10 @@ def test_import_prohibido_rompe_exactamente_su_contrato(
     result = _run(copy)
     output = result.stdout + result.stderr
 
+    expected = (contract,) if isinstance(contract, str) else contract
+    broken = len(expected)
     assert result.returncode != 0, f"{relation}: {output}"
-    assert "Contracts: 4 kept, 1 broken." in output, f"{relation}: {output}"
+    assert f"Contracts: {6 - broken} kept, {broken} broken." in output, f"{relation}: {output}"
     estados = _estados(output)
-    assert estados.get(contract) == "BROKEN", f"{relation}: {output}"
-    assert [name for name, state in estados.items() if state == "BROKEN"] == [contract]
-    assert len(estados) == 5
+    assert sorted(name for name, state in estados.items() if state == "BROKEN") == sorted(expected)
+    assert len(estados) == 6
