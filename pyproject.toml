@@ -32,6 +32,7 @@ testpaths = ["tests"]
 
 [tool.importlinter]
 root_package = "iso8583sim"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Capas del paquete"
@@ -40,6 +41,7 @@ containers = ["iso8583sim"]
 layers = [
     "app",
     "usecases",
+    "domain",
     "features",
     "shared",
 ]
@@ -60,13 +62,22 @@ containers = ["iso8583sim.usecases"]
 layers = [
     "export | export_reversals",
     "reversals | batch_authorization",
+    "batch",
+]
+
+[[tool.importlinter.contracts]]
+name = "Dominio por capas"
+type = "layers"
+containers = ["iso8583sim.domain"]
+layers = [
+    "reversals | accounts",
     "batch | authorizer",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Autorizador solo depende del codec"
 type = "forbidden"
-source_modules = ["iso8583sim.usecases.authorizer"]
+source_modules = ["iso8583sim.domain.authorizer"]
 forbidden_modules = [
     "iso8583sim.features.generation",
     "iso8583sim.features.export",
@@ -83,3 +94,23 @@ name = "Autorizacion del lote no depende de ninguna exportacion"
 type = "forbidden"
 source_modules = ["iso8583sim.usecases.batch_authorization"]
 forbidden_modules = ["iso8583sim.features.export"]
+
+[[tool.importlinter.contracts]]
+name = "Dominio sin E/S"
+type = "forbidden"
+source_modules = [
+    "iso8583sim.domain",
+    "iso8583sim.features.codec",
+    "iso8583sim.features.generation",
+]
+forbidden_modules = [
+    "os",
+    "io",
+    "sys",
+    "pathlib",
+    "tempfile",
+    "socket",
+    "fastapi",
+    "uvicorn",
+    "iso8583sim.features.export",
+]

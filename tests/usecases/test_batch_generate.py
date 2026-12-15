@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from iso8583sim.usecases import batch
-from iso8583sim.usecases.batch import BatchError, BatchRecord, generate_batch, transaction_to_messages
+from iso8583sim.domain.batch import BatchRecord, transaction_to_messages
+from iso8583sim.usecases.batch import BatchError, generate_batch
 from iso8583sim.features.codec import CodecError, Message
 from iso8583sim.features.codec import encode as real_encode
 from iso8583sim.features.generation import (
