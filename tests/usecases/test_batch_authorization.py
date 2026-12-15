@@ -7,9 +7,11 @@ import pytest
 
 from iso8583sim.features.codec import encode
 from iso8583sim.features.generation import InvalidParameterError, build_card_pool
-from iso8583sim.usecases.authorizer import Account, InvalidAccountError, InvalidRequestError
-from iso8583sim.usecases.batch import BatchRecord, generate_batch, transaction_to_messages
-from iso8583sim.usecases.batch_authorization import authorize_batch, build_accounts
+from iso8583sim.domain.authorizer import Account, InvalidAccountError, InvalidRequestError
+from iso8583sim.domain.batch import BatchRecord, transaction_to_messages
+from iso8583sim.usecases.batch import generate_batch
+from iso8583sim.domain.accounts import build_accounts
+from iso8583sim.usecases.batch_authorization import authorize_batch
 
 START = datetime(2026, 1, 1)
 POOL = build_card_pool(42)

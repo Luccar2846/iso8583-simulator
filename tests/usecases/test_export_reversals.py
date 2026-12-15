@@ -9,14 +9,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from iso8583sim.usecases.batch import BatchRecord, generate_batch
+from iso8583sim.domain.batch import BatchRecord
+from iso8583sim.usecases.batch import generate_batch
 from iso8583sim.usecases.export_reversals import (
     RECORD_TYPE,
     REVERSAL_SCHEMA_VERSION,
     export_reversals_jsonl,
     reversal_to_dict,
 )
-from iso8583sim.usecases.reversals import ReversalRecord, generate_reversals
+from iso8583sim.domain.reversals import ReversalRecord
+from iso8583sim.usecases.reversals import generate_reversals
 from iso8583sim.features.codec import Message
 from iso8583sim.features.export import ExportError
 

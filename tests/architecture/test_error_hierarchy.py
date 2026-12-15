@@ -15,7 +15,7 @@ from iso8583sim.features.codec import CodecError
 from iso8583sim.features.export import ExportError
 from iso8583sim.features.generation import InvalidParameterError
 from iso8583sim.shared import Iso8583SimError
-from iso8583sim.usecases.authorizer import InvalidAccountError, InvalidRequestError
+from iso8583sim.domain.authorizer import InvalidAccountError, InvalidRequestError
 from iso8583sim.usecases.batch import BatchError
 
 # (clase, módulo donde se define, bases exactas en orden)
@@ -30,18 +30,18 @@ EXPECTED_BASES = {
     "BatchError": (BatchError, "iso8583sim.usecases.batch", (Iso8583SimError,)),
     "InvalidAccountError": (
         InvalidAccountError,
-        "iso8583sim.usecases.authorizer",
+        "iso8583sim.domain.authorizer",
         (Iso8583SimError, ValueError),
     ),
     "InvalidRequestError": (
         InvalidRequestError,
-        "iso8583sim.usecases.authorizer",
+        "iso8583sim.domain.authorizer",
         (Iso8583SimError, ValueError),
     ),
 }
 
 SRC_ROOT = Path(iso8583sim.__file__).resolve().parent
-MOVED_MODULES = ("authorizer", "batch", "export", "export_reversals", "reversals")
+MOVED_MODULES = ("batch", "export", "export_reversals", "reversals")
 
 
 def _raise(name: str) -> None:
@@ -78,7 +78,8 @@ def test_walk_finds_the_known_modules_and_subpackages() -> None:
         "iso8583sim.features.generation.errors",
         "iso8583sim.features.export.jsonl",
         "iso8583sim.usecases.batch",
-        "iso8583sim.usecases.authorizer",
+        "iso8583sim.domain.authorizer",
+        "iso8583sim.domain.reversals",
         "iso8583sim.app.cli",
     } <= names
 
@@ -144,6 +145,8 @@ def test_old_app_paths_no_longer_exist_and_new_ones_do() -> None:
     for module in MOVED_MODULES:
         assert importlib.util.find_spec("iso8583sim.usecases." + module) is not None
         assert importlib.util.find_spec("iso8583sim.app." + module) is None
+    assert importlib.util.find_spec("iso8583sim.usecases.authorizer") is None
+    assert importlib.util.find_spec("iso8583sim.domain.authorizer") is not None
 
 
 def test_layer_directories_have_the_expected_files() -> None:
@@ -152,4 +155,5 @@ def test_layer_directories_have_the_expected_files() -> None:
 
     assert py_files("app") == {"__init__.py", "cli.py", "main.py"}
     assert py_files("usecases") == {"__init__.py", "batch_authorization.py"} | {m + ".py" for m in MOVED_MODULES}
+    assert py_files("domain") == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "reversals.py"}
     assert py_files("shared") == {"__init__.py", "errors.py"}

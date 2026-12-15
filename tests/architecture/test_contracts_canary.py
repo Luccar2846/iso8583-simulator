@@ -1,4 +1,4 @@
-"""Canarios de los seis contratos de import-linter del proyecto.
+"""Canarios de los ocho contratos de import-linter del proyecto.
 
 Cada caso copia ``src`` y ``pyproject.toml`` a ``tmp_path``, agrega un import prohibido a la
 copia y comprueba que ``lint-imports`` rompe exactamente el contrato esperado. Nunca se
@@ -22,49 +22,79 @@ ROOT = Path(__file__).resolve().parents[2]
 CAPAS = "Capas del paquete"
 FEATURES = "Features independientes"
 USECASES = "Casos de uso por capas"
+DOMINIO = "Dominio por capas"
 AUTORIZADOR = "Autorizador solo depende del codec"
 REVERSOS = "Reversos no dependen de ninguna exportacion"
 LOTE = "Autorizacion del lote no depende de ninguna exportacion"
-TODOS = (CAPAS, FEATURES, USECASES, AUTORIZADOR, REVERSOS, LOTE)
+SIN_ES = "Dominio sin E/S"
+TODOS = (CAPAS, FEATURES, USECASES, DOMINIO, AUTORIZADOR, REVERSOS, LOTE, SIN_ES)
 
-# (relación, módulo de origen, módulo destino importado, contrato que debe romperse).
-# Los pares se eligieron porque rompen un solo contrato (los imports son transitivos), salvo
-# ``authorizer->export``, que alcanza ``batch_authorization`` y rompe dos:
-# ``shared`` → ``usecases`` usa un módulo nuevo de la copia que nadie importa, porque
-# cualquier módulo existente de ``shared`` es alcanzable desde las features y rompería
-# también ``Features independientes``.
+# (relación, archivo de la copia, módulo importado, conjunto exacto de contratos que se rompen).
+# Los casos con un archivo «canario.py» crean en la copia un módulo que nadie importa: así el
+# origen del contrato es esa carpeta por sí misma y no solo porque otro módulo la alcance.
+# ``shared`` usa un módulo nuevo porque cualquier módulo existente de ``shared`` es alcanzable
+# desde las features y rompería también ``Features independientes``. Los dos últimos casos
+# prueban que ``features/codec`` y ``features/generation`` son origen de ``Dominio sin E/S``.
 CASOS = [
-    ("shared->usecases", "shared/canario.py", "iso8583sim.usecases.authorizer", CAPAS),
-    ("features->app", "features/export/jsonl.py", "iso8583sim.app.main", CAPAS),
-    ("usecases->app", "usecases/authorizer.py", "iso8583sim.app.main", CAPAS),
-    ("export->generation", "features/export/jsonl.py", "iso8583sim.features.generation", FEATURES),
-    ("export->codec", "features/export/jsonl.py", "iso8583sim.features.codec", FEATURES),
-    ("batch->reversals", "usecases/batch.py", "iso8583sim.usecases.reversals", USECASES),
-    ("batch->authorizer", "usecases/batch.py", "iso8583sim.usecases.authorizer", USECASES),
+    (
+        "shared->usecases",
+        "shared/canario.py",
+        "iso8583sim.usecases.batch",
+        (CAPAS,),
+    ),
+    (
+        "shared->domain",
+        "shared/canario.py",
+        "iso8583sim.domain.authorizer",
+        (CAPAS,),
+    ),
+    (
+        "features->domain",
+        "features/codec/canario.py",
+        "iso8583sim.domain.authorizer",
+        (CAPAS,),
+    ),
+    (
+        "features->app",
+        "features/export/jsonl.py",
+        "iso8583sim.app.main",
+        (CAPAS,),
+    ),
+    (
+        "usecases->app",
+        "usecases/batch.py",
+        "iso8583sim.app.main",
+        (CAPAS,),
+    ),
+    (
+        "domain->app",
+        "domain/authorizer.py",
+        "iso8583sim.app.main",
+        (CAPAS, SIN_ES),
+    ),
+    (
+        "domain->usecases",
+        "domain/authorizer.py",
+        "iso8583sim.usecases.batch",
+        (CAPAS, DOMINIO, AUTORIZADOR),
+    ),
+    (
+        "export->generation",
+        "features/export/jsonl.py",
+        "iso8583sim.features.generation",
+        (FEATURES,),
+    ),
+    (
+        "export->codec",
+        "features/export/jsonl.py",
+        "iso8583sim.features.codec",
+        (FEATURES,),
+    ),
     (
         "export_reversals->export",
         "usecases/export_reversals.py",
         "iso8583sim.usecases.export",
-        USECASES,
-    ),
-    (
-        "authorizer->generation",
-        "usecases/authorizer.py",
-        "iso8583sim.features.generation",
-        AUTORIZADOR,
-    ),
-    (
-        "authorizer->export",
-        "usecases/authorizer.py",
-        "iso8583sim.features.export",
-        (AUTORIZADOR, LOTE),
-    ),
-    ("reversals->export", "usecases/reversals.py", "iso8583sim.features.export", (REVERSOS,)),
-    (
-        "batch_authorization->export",
-        "usecases/batch_authorization.py",
-        "iso8583sim.features.export",
-        (LOTE,),
+        (USECASES,),
     ),
     (
         "batch->batch_authorization",
@@ -83,6 +113,108 @@ CASOS = [
         "usecases/batch_authorization.py",
         "iso8583sim.usecases.reversals",
         (USECASES,),
+    ),
+    (
+        "domain.batch->domain.reversals",
+        "domain/batch.py",
+        "iso8583sim.domain.reversals",
+        (DOMINIO,),
+    ),
+    (
+        "domain.batch->domain.authorizer",
+        "domain/batch.py",
+        "iso8583sim.domain.authorizer",
+        (DOMINIO,),
+    ),
+    (
+        "domain.accounts->domain.reversals",
+        "domain/accounts.py",
+        "iso8583sim.domain.reversals",
+        (DOMINIO,),
+    ),
+    (
+        "domain.authorizer->domain.accounts",
+        "domain/authorizer.py",
+        "iso8583sim.domain.accounts",
+        (DOMINIO, AUTORIZADOR),
+    ),
+    (
+        "authorizer->generation",
+        "domain/authorizer.py",
+        "iso8583sim.features.generation",
+        (AUTORIZADOR,),
+    ),
+    (
+        "authorizer->export",
+        "domain/authorizer.py",
+        "iso8583sim.features.export",
+        (AUTORIZADOR, LOTE, SIN_ES),
+    ),
+    (
+        "reversals->export",
+        "usecases/reversals.py",
+        "iso8583sim.features.export",
+        (REVERSOS,),
+    ),
+    (
+        "batch_authorization->export",
+        "usecases/batch_authorization.py",
+        "iso8583sim.features.export",
+        (LOTE,),
+    ),
+    (
+        "domain.reversals->os",
+        "domain/reversals.py",
+        "os",
+        (SIN_ES,),
+    ),
+    (
+        "domain.accounts->pathlib",
+        "domain/accounts.py",
+        "pathlib",
+        (SIN_ES,),
+    ),
+    (
+        "domain->sys",
+        "domain/__init__.py",
+        "sys",
+        (SIN_ES,),
+    ),
+    (
+        "domain.batch->fastapi",
+        "domain/batch.py",
+        "fastapi",
+        (SIN_ES,),
+    ),
+    (
+        "domain.accounts->export",
+        "domain/accounts.py",
+        "iso8583sim.features.export",
+        (SIN_ES,),
+    ),
+    (
+        "codec->os",
+        "features/codec/codec.py",
+        "os",
+        (SIN_ES,),
+    ),
+    (
+        "generation->tempfile",
+        "features/generation/transactions.py",
+        "tempfile",
+        (SIN_ES,),
+    ),
+    (
+        "codec.canario->socket",
+        "features/codec/canario.py",
+        "socket",
+        (SIN_ES,),
+    ),
+    (
+        "generation.canario->io",
+        "features/generation/canario.py",
+        "io",
+        (SIN_ES,),
     ),
 ]
 
@@ -128,12 +260,12 @@ def _estados(output: str) -> dict[str, str]:
     }
 
 
-def test_control_copia_sin_cambios_cumple_los_seis_contratos(tmp_path: Path) -> None:
+def test_control_copia_sin_cambios_cumple_los_ocho_contratos(tmp_path: Path) -> None:
     result = _run(_copy_project(tmp_path))
     output = result.stdout + result.stderr
 
     assert result.returncode == 0, output
-    assert "Contracts: 6 kept, 0 broken." in output
+    assert "Contracts: 8 kept, 0 broken." in output
     assert _estados(output) == {name: "KEPT" for name in TODOS}
 
 
@@ -156,7 +288,7 @@ def test_import_prohibido_rompe_exactamente_su_contrato(
     expected = (contract,) if isinstance(contract, str) else contract
     broken = len(expected)
     assert result.returncode != 0, f"{relation}: {output}"
-    assert f"Contracts: {6 - broken} kept, {broken} broken." in output, f"{relation}: {output}"
+    assert f"Contracts: {8 - broken} kept, {broken} broken." in output, f"{relation}: {output}"
     estados = _estados(output)
     assert sorted(name for name, state in estados.items() if state == "BROKEN") == sorted(expected)
-    assert len(estados) == 6
+    assert len(estados) == 8

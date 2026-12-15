@@ -13,9 +13,9 @@ from iso8583sim.features.generation import (
     InvalidParameterError,
     build_card_pool,
 )
-from iso8583sim.usecases import batch_authorization as module
-from iso8583sim.usecases.authorizer import Account
-from iso8583sim.usecases.batch_authorization import build_accounts
+from iso8583sim.domain import accounts as module
+from iso8583sim.domain.authorizer import Account
+from iso8583sim.domain.accounts import build_accounts
 
 POOL = build_card_pool(42)
 SMALL = build_card_pool(7, 12)
