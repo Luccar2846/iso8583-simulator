@@ -52,7 +52,7 @@ def _is_amount(value: object) -> bool:
     return type(value) is int and value >= 0
 
 
-def _first_failure(account: Account) -> str | None:
+def _first_failure(account: Account) -> str | None:  # noqa: PLR0911
     """Devuelve el ``field`` de la primera fila 3 a 8 que falla, o ``None``."""
     if not _is_digits(account.pan, 1, 19):
         return "pan"
@@ -100,7 +100,7 @@ class Authorizer:
             raise KeyError(pan)
         return self._atm_used.get((pan, local_date), 0)
 
-    def _decide(self, fields: dict[int, str]) -> str:
+    def _decide(self, fields: dict[int, str]) -> str:  # noqa: C901, PLR0911
         account = self._accounts.get(fields[2])
         if account is None:
             return "14"

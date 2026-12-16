@@ -88,7 +88,7 @@ def _check_value(field: int, value: str, spec: FieldSpec) -> None:
         _fail("Longitud LLL no cabe en tres dígitos", field)
 
 
-def _validate_fields(message: Message) -> None:
+def _validate_fields(message: Message) -> None:  # noqa: C901
     if not isinstance(message, Message):
         _fail("Se esperaba un Message")
     if not isinstance(message.mti, str) or message.mti not in MTIS:
@@ -181,7 +181,7 @@ def _active_fields(bitmap: bytes, offset: int) -> list[int]:
     return active
 
 
-def decode(data: bytes) -> Message:
+def decode(data: bytes) -> Message:  # noqa: C901, PLR0912
     """Decodifica bytes; toda entrada inválida se reporta como CodecError."""
     try:
         if not isinstance(data, bytes):

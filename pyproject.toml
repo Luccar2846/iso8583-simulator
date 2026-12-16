@@ -19,6 +19,8 @@ dev = [
     "import-linter",
     "pyiso8583==4.0.1",
     "httpx",
+    "ruff",
+    "mypy",
 ]
 
 [project.scripts]
@@ -29,6 +31,40 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "B",
+    "RUF100",
+    "C901",
+    "PLR0911",
+    "PLR0912",
+    "PLR0913",
+    "PLR0915",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.mypy]
+python_version = "3.13"
+files = ["src", "scripts"]
 
 [tool.importlinter]
 root_package = "iso8583sim"

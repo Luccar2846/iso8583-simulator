@@ -101,7 +101,7 @@ def generate_reversals(
     chosen, retries = choose_reversals(records, seed, per_mille, timeout_per_mille, retry_per_mille)
 
     total = len(records)
-    result = []
+    result: list[ReversalRecord] = []
     failed = 0
     first_index = -1
 

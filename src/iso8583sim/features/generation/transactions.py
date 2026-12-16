@@ -85,7 +85,7 @@ def _validate(pool: object, seed: object, count: object, start: object, days: ob
     if (
         type(pool) is not tuple
         or not pool
-        or any(type(card) is not Card for card in pool)  # type: ignore[attr-defined]
+        or any(type(card) is not Card for card in pool)
     ):
         raise InvalidParameterError("pool debe ser una tupla no vacía de Card", parameter="pool")
     if type(seed) is not int:
