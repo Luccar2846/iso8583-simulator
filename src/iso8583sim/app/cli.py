@@ -1,11 +1,13 @@
 """Línea de comandos ``iso8583sim``: genera un lote determinista y lo exporta a JSON Lines.
 
 Solo hay un subcomando, ``lote``. No reimplementa nada: delega en la generación y la
-exportación de la biblioteca. Los reversos se exportan siempre con el esquema 3.
+exportación de la biblioteca. Los reversos se exportan siempre con el esquema 3. Con
+``--autorizar`` el lote lo decide el autorizador por reglas (``generate_authorized_batch``) y los
+reversos salen de ese lote.
 
 Códigos de salida: 0 éxito; 2 error de uso o de parámetros; 3 destino no utilizable o error
-de escritura; 4 el lote no hace la ida y vuelta por el códec; 5 error propio no previsto
-(una sola línea en stderr); 1 error interno (un bug): una línea en stderr y la traza completa
+de escritura; 4 el lote no hace la ida y vuelta por el códec; 5 error propio no previsto, incluidos
+los errores del autorizador (una sola línea en stderr); 1 error interno (un bug): una línea en stderr y la traza completa
 en un archivo de log (directorio de ``ISO8583SIM_LOG_DIR`` o ``<temporal>/iso8583sim``).
 """
 
@@ -18,9 +20,11 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from iso8583sim.domain.batch import BatchRecord
 from iso8583sim.domain.reversals import ReversalRecord
 from iso8583sim.shared import Iso8583SimError
 from iso8583sim.usecases.batch import BatchError, generate_batch
+from iso8583sim.usecases.batch_authorization import generate_authorized_batch
 from iso8583sim.usecases.export import export_batch_jsonl
 from iso8583sim.usecases.export_reversals import export_reversals_jsonl
 from iso8583sim.usecases.reversals import generate_reversals
@@ -63,6 +67,7 @@ def _build_parser() -> argparse.ArgumentParser:
     lote.add_argument("--timeout-por-mil", type=int, default=None)
     lote.add_argument("--reintento-por-mil", type=int, default=None)
     lote.add_argument("--sobrescribir", action="store_true")
+    lote.add_argument("--autorizar", action="store_true")
     return parser
 
 
@@ -109,48 +114,78 @@ def _same_destination(first: str, second: str) -> bool:
         return False
 
 
-def _run_lote(args: argparse.Namespace) -> int:  # noqa: C901, PLR0911
-    """Ejecuta ``lote`` en el orden de validación del contrato (el primero que falla gana)."""
+def _argument_error(args: argparse.Namespace) -> str | None:
+    """Filas 2 y 3, en ese orden: coherencia de opciones y destinos distintos."""
     message = _usage_error(args)
     if message is not None:
-        return _fail(EXIT_USAGE, message)
-    with_reversals = args.reversos_salida is not None
-    if with_reversals and _same_destination(args.salida, args.reversos_salida):
-        return _fail(EXIT_USAGE, "--salida y --reversos-salida son el mismo destino")
+        return message
+    if args.reversos_salida is not None and _same_destination(args.salida, args.reversos_salida):
+        return "--salida y --reversos-salida son el mismo destino"
+    return None
 
-    try:
+
+def _generate(args: argparse.Namespace) -> tuple[tuple[BatchRecord, ...], tuple[ReversalRecord, ...]]:
+    """Filas 4 y 5: genera el lote (autorizado o no) y, si se piden, sus reversos."""
+    if args.autorizar:
+        records = generate_authorized_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+    else:
         records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
-        reversals: tuple[ReversalRecord, ...] = ()
-        if with_reversals:
-            reversals = generate_reversals(
-                records,
-                args.semilla,
-                args.reversos_por_mil,
-                args.timeout_por_mil or 0,
-                args.reintento_por_mil or 0,
-            )
-    except InvalidParameterError as exc:
-        return _fail(EXIT_USAGE, str(exc))
-    except BatchError as exc:
-        return _fail(EXIT_BATCH, str(exc))
+    reversals: tuple[ReversalRecord, ...] = ()
+    if args.reversos_salida is not None:
+        reversals = generate_reversals(
+            records,
+            args.semilla,
+            args.reversos_por_mil,
+            args.timeout_por_mil or 0,
+            args.reintento_por_mil or 0,
+        )
+    return records, reversals
 
+
+def _first_destination_error(args: argparse.Namespace) -> str | None:
+    """Fila 6: el primer destino no utilizable (lote y luego reversos) o ``None``."""
     destinations = [args.salida]
-    if with_reversals:
+    if args.reversos_salida is not None:
         destinations.append(args.reversos_salida)
     for destination in destinations:
         message = _destination_error(destination, args.sobrescribir)
         if message is not None:
-            return _fail(EXIT_DESTINATION, message)
+            return message
+    return None
 
-    lines = []
+
+def _export(
+    args: argparse.Namespace,
+    records: tuple[BatchRecord, ...],
+    reversals: tuple[ReversalRecord, ...],
+) -> list[str]:
+    """Fila 7: escribe los archivos y devuelve las líneas de salida (sin imprimirlas)."""
+    written = export_batch_jsonl(args.salida, records, args.sobrescribir)
+    lines = [f"lote: {written} -> {args.salida}"]
+    if args.reversos_salida is not None:
+        written = export_reversals_jsonl(
+            args.reversos_salida, reversals, args.sobrescribir, schema_version=3
+        )
+        lines.append(f"reversos: {written} -> {args.reversos_salida}")
+    return lines
+
+
+def _run_lote(args: argparse.Namespace) -> int:
+    """Ejecuta ``lote`` en el orden de validación del contrato (el primero que falla gana)."""
+    message = _argument_error(args)
+    if message is not None:
+        return _fail(EXIT_USAGE, message)
     try:
-        written = export_batch_jsonl(args.salida, records, args.sobrescribir)
-        lines.append(f"lote: {written} -> {args.salida}")
-        if with_reversals:
-            written = export_reversals_jsonl(
-                args.reversos_salida, reversals, args.sobrescribir, schema_version=3
-            )
-            lines.append(f"reversos: {written} -> {args.reversos_salida}")
+        records, reversals = _generate(args)
+    except InvalidParameterError as exc:
+        return _fail(EXIT_USAGE, str(exc))
+    except BatchError as exc:
+        return _fail(EXIT_BATCH, str(exc))
+    message = _first_destination_error(args)
+    if message is not None:
+        return _fail(EXIT_DESTINATION, message)
+    try:
+        lines = _export(args, records, reversals)
     except ExportError as exc:
         return _fail(EXIT_DESTINATION, str(exc))
     for line in lines:
