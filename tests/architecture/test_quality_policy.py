@@ -16,8 +16,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 
 EXPECTED_INVENTORY = {
-    "app/cli.py::_run_lote::C901",
-    "app/cli.py::_run_lote::PLR0911",
     "features/codec/codec.py::_validate_fields::C901",
     "features/codec/codec.py::decode::C901",
     "features/codec/codec.py::decode::PLR0912",
@@ -28,7 +26,6 @@ EXPECTED_INVENTORY = {
 
 # (archivo, línea completa del ``def``) tal como fija el contrato.
 INVENTORY_LINES = {
-    "app/cli.py": ["def _run_lote(args: argparse.Namespace) -> int:  # noqa: C901, PLR0911"],
     "features/codec/codec.py": [
         "def _validate_fields(message: Message) -> None:  # noqa: C901",
         "def decode(data: bytes) -> Message:  # noqa: C901, PLR0912",
@@ -408,7 +405,6 @@ def test_tests_are_exempt_only_from_complexity(work):
 @pytest.mark.parametrize(
     ("relative", "line", "rules"),
     [
-        ("app/cli.py", INVENTORY_LINES["app/cli.py"][0], ["C901", "PLR0911"]),
         ("features/codec/codec.py", INVENTORY_LINES["features/codec/codec.py"][0], ["C901"]),
         ("features/codec/codec.py", INVENTORY_LINES["features/codec/codec.py"][1], ["C901", "PLR0912"]),
         ("domain/authorizer.py", INVENTORY_LINES["domain/authorizer.py"][0], ["PLR0911"]),

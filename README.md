@@ -110,7 +110,9 @@ Cada contrato tiene al menos un canario en `tests/architecture/test_contracts_ca
   --timeout-por-mil 10 --reintento-por-mil 10 --sobrescribir
 ```
 
-Opciones: `--semilla`, `--cantidad`, `--inicio AAAA-MM-DD` y `--salida` son obligatorias; `--dias` (7 por defecto), `--reversos-salida`, `--reversos-por-mil`, `--timeout-por-mil`, `--reintento-por-mil` y `--sobrescribir` son opcionales.
+Opciones: `--semilla`, `--cantidad`, `--inicio AAAA-MM-DD` y `--salida` son obligatorias; `--dias` (7 por defecto), `--reversos-salida`, `--reversos-por-mil`, `--timeout-por-mil`, `--reintento-por-mil`, `--sobrescribir` y `--autorizar` son opcionales.
+
+Con `--autorizar`, el autorizador por reglas decide cada 0200 con las cuentas sintéticas del pool de la misma semilla: el 0210 lleva su DE 39 (y el DE 38 si aprueba), y los reversos se eligen entre las transacciones que aprobó. La salida es determinista según la semilla.
 
 Códigos de salida:
 

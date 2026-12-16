@@ -62,7 +62,7 @@ EXPECTED_NAMES = {
     },
     "usecases/batch.py": {"BatchError", "_round_trip", "generate_batch"},
     "usecases/reversals.py": {"_validate", "_round_trip", "_checked", "generate_reversals"},
-    "usecases/batch_authorization.py": {"authorize_batch"},
+    "usecases/batch_authorization.py": {"authorize_batch", "generate_authorized_batch"},
 }
 
 FORBIDDEN_CALLS = {"open", "print", "input", "breakpoint", "exec", "eval", "compile", "__import__"}

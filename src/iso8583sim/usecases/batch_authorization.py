@@ -1,11 +1,14 @@
 """Autorización del lote: decisión por reglas de cada 0200 con cuentas sintéticas."""
 
 from dataclasses import replace
+from datetime import datetime
 
+from iso8583sim.domain.accounts import build_accounts
 from iso8583sim.domain.authorizer import Account, Authorizer
 from iso8583sim.domain.batch import BatchRecord
 from iso8583sim.features.codec import encode
-from iso8583sim.features.generation import InvalidParameterError
+from iso8583sim.features.generation import InvalidParameterError, build_card_pool
+from iso8583sim.usecases.batch import generate_batch
 
 
 def authorize_batch(
@@ -43,3 +46,17 @@ def authorize_batch(
             )
         )
     return tuple(result)
+
+
+def generate_authorized_batch(
+    seed: int, count: int, start: datetime, days: int = 7
+) -> tuple[BatchRecord, ...]:
+    """Genera el lote de ``seed`` y lo autoriza con las cuentas de su mismo pool.
+
+    El pool es ``build_card_pool(seed)``, el mismo que usa ``generate_batch``, y las cuentas
+    son ``build_accounts(pool, seed, count)``. Los argumentos inválidos lanzan la misma
+    excepción que ``generate_batch``; ``BatchError`` se propaga sin cambios.
+    """
+    pool = build_card_pool(seed)
+    records = generate_batch(seed, count, start, days, pool=pool)
+    return authorize_batch(records, build_accounts(pool, seed, count))

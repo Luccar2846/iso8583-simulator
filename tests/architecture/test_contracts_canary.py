@@ -190,7 +190,7 @@ CASOS = [
         "domain.accounts->export",
         "domain/accounts.py",
         "iso8583sim.features.export",
-        (SIN_ES,),
+        (LOTE, SIN_ES),
     ),
     (
         "codec->os",
