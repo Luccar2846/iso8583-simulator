@@ -63,6 +63,20 @@ python3.13 -m venv .venv-readme
 | Windows | Verificado (spec 002) |
 | Linux/macOS | No verificado |
 
+## Verificación
+
+Un solo comando corre, en este orden, `ruff`, `mypy`, `lint-imports` y `pytest`. Se detiene en el primero que falla y sale con 0 solo si pasan los cuatro:
+
+```powershell
+.\.venv\Scripts\python scripts\verificar.py
+```
+
+```sh
+.venv/bin/python scripts/verificar.py
+```
+
+La política de calidad está en `pyproject.toml`: umbrales de complejidad de `ruff` (solo fuera de `tests/`), `mypy` sin errores e inventario cerrado de excepciones `# noqa`. La vigila `tests/architecture/test_quality_policy.py`.
+
 ## Arquitectura
 
 Las capas, de mayor a menor, son `app > usecases > domain > features > shared`; una capa solo importa de las de su derecha:

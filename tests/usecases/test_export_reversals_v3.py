@@ -229,7 +229,7 @@ def test_v3_real_data_round_trip(tmp_path):
     count, lines = _export(tmp_path, result)
     assert count == len(result)
     assert [line["retry_of"] for line in lines] == _expected_retry_of(result)
-    for line, item in zip(lines, result):
+    for line, item in zip(lines, result, strict=True):
         assert line["cause"] == item.cause
         assert line["original_index"] == item.original_index
         assert line["request"]["wire_hex"] == item.request_wire.hex()

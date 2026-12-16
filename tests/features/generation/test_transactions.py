@@ -34,7 +34,6 @@ from iso8583sim.features.generation import (
     POS_SIGMA,
     PROCESSING_CODE,
     RESPONSE_WEIGHTS,
-    Card,
     Channel,
     InvalidParameterError,
     Transaction,
@@ -390,7 +389,7 @@ def test_global_random_state_is_irrelevant():
 
 def test_digest_is_stable_across_processes(tmp_path):
     namespace: dict = {}
-    exec(_DIGEST_SCRIPT, namespace)  # noqa: S102
+    exec(_DIGEST_SCRIPT, namespace)
     expected = namespace["digest"]
     assert len(expected) == 64
     script = _DIGEST_SCRIPT + "\nprint(digest)\n"

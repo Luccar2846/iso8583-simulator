@@ -1,5 +1,6 @@
 """Exportación de reversos a JSON Lines (esquemas 2 y 3): un archivo aparte del de transacciones."""
 
+from datetime import datetime
 from pathlib import Path
 
 from iso8583sim.domain.reversals import RETRY_CAUSE, ReversalRecord
@@ -19,12 +20,29 @@ def _message_to_dict(message: Message, wire: bytes) -> dict:
     }
 
 
-def _format_timestamp(moment: object) -> str:
+def _format_timestamp(moment: datetime) -> str:
     """Formatea ``AAAA-MM-DDThh:mm:ss`` con los campos tal cual (sin fracción ni zona)."""
     return (
         f"{moment.year:04d}-{moment.month:02d}-{moment.day:02d}"
         f"T{moment.hour:02d}:{moment.minute:02d}:{moment.second:02d}"
     )
+
+
+def _validate_response(reversal: ReversalRecord, schema_version: int) -> None:
+    """Filas 1 y 2 de DEF-002: coherencia de la respuesta; la primera que aplica gana."""
+    if (reversal.response is None) != (reversal.response_wire is None):
+        raise ExportError(
+            "response y response_wire deben ser los dos None o ninguno", parameter="reversal"
+        )
+    if schema_version != 3 and reversal.response is None:
+        raise ExportError("el esquema 2 solo describe reversos con respuesta", parameter="reversal")
+
+
+def _response_to_dict(reversal: ReversalRecord) -> dict | None:
+    """Objeto-mensaje de la respuesta, o ``None`` si el registro no tiene."""
+    if reversal.response is None or reversal.response_wire is None:
+        return None
+    return _message_to_dict(reversal.response, reversal.response_wire)
 
 
 def reversal_to_dict(
@@ -38,13 +56,13 @@ def reversal_to_dict(
 
     ``index`` es la posición del reverso en la tupla exportada; ``original_index`` viaja tal
     cual del registro. En el esquema 3 se añade ``retry_of`` (argumento tal cual) entre
-    ``cause`` y ``request``, y ``response`` es ``None`` si el registro no tiene respuesta. No
-    valida sus argumentos ni modifica el registro. ``label`` es siempre ``None`` (reservado).
+    ``cause`` y ``request``, y ``response`` es ``None`` si el registro no tiene respuesta.
+    Valida la respuesta, en orden, con ``ExportError`` (``parameter="reversal"``): 1) ``response``
+    y ``response_wire`` deben ser los dos ``None`` o ninguno; 2) el esquema 2 exige respuesta.
+    No modifica el registro. ``label`` es siempre ``None`` (reservado).
     """
+    _validate_response(reversal, schema_version)
     if schema_version == 3:
-        response = None
-        if reversal.response is not None:
-            response = _message_to_dict(reversal.response, reversal.response_wire)
         return {
             "schema_version": 3,
             "record_type": RECORD_TYPE,
@@ -54,7 +72,7 @@ def reversal_to_dict(
             "cause": reversal.cause,
             "retry_of": retry_of,
             "request": _message_to_dict(reversal.request, reversal.request_wire),
-            "response": response,
+            "response": _response_to_dict(reversal),
             "label": None,
         }
     return {
@@ -65,7 +83,7 @@ def reversal_to_dict(
         "timestamp": _format_timestamp(reversal.timestamp),
         "cause": reversal.cause,
         "request": _message_to_dict(reversal.request, reversal.request_wire),
-        "response": _message_to_dict(reversal.response, reversal.response_wire),
+        "response": _response_to_dict(reversal),
         "label": None,
     }
 

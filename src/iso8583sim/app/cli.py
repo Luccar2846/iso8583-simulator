@@ -18,6 +18,7 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
+from iso8583sim.domain.reversals import ReversalRecord
 from iso8583sim.shared import Iso8583SimError
 from iso8583sim.usecases.batch import BatchError, generate_batch
 from iso8583sim.usecases.export import export_batch_jsonl
@@ -108,7 +109,7 @@ def _same_destination(first: str, second: str) -> bool:
         return False
 
 
-def _run_lote(args: argparse.Namespace) -> int:
+def _run_lote(args: argparse.Namespace) -> int:  # noqa: C901, PLR0911
     """Ejecuta ``lote`` en el orden de validación del contrato (el primero que falla gana)."""
     message = _usage_error(args)
     if message is not None:
@@ -119,7 +120,7 @@ def _run_lote(args: argparse.Namespace) -> int:
 
     try:
         records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
-        reversals = ()
+        reversals: tuple[ReversalRecord, ...] = ()
         if with_reversals:
             reversals = generate_reversals(
                 records,

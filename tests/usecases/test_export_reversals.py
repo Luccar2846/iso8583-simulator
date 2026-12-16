@@ -203,7 +203,7 @@ def test_mixed_causes_real_reversals_round_trip(tmp_path):
     assert export_reversals_jsonl(path, items) == len(items)
     lines = _lines(path)
     assert len(lines) == len(items)
-    for position, (line, item) in enumerate(zip(lines, items)):
+    for position, (line, item) in enumerate(zip(lines, items, strict=True)):
         assert line["index"] == position
         assert line["original_index"] == item.original_index
         assert line["cause"] == item.cause
