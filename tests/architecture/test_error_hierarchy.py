@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import iso8583sim
+from iso8583sim.app.cli import _LoteExit
 from iso8583sim.features.codec import CodecError
 from iso8583sim.features.export import ExportError
 from iso8583sim.features.generation import InvalidParameterError
@@ -38,6 +39,7 @@ EXPECTED_BASES = {
         "iso8583sim.domain.authorizer",
         (Iso8583SimError, ValueError),
     ),
+    "_LoteExit": (_LoteExit, "iso8583sim.app.cli", (Iso8583SimError,)),
 }
 
 SRC_ROOT = Path(iso8583sim.__file__).resolve().parent
