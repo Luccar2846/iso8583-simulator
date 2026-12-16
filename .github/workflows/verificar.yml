@@ -1,0 +1,36 @@
+# CI de iso8583-simulator (A-07 de 02a v3). Corre solo el comando unico (A-09).
+# Va en el repo del producto como .github/workflows/verificar.yml; lo sube y firma Carlos.
+name: verificar
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (2026-12-09)
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 (2026-12-09)
+        with:
+          python-version: "3.13"
+      - name: Entorno desde el lock
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -q -r requirements-dev.lock.txt
+          .venv/bin/pip install -q --no-deps -e .
+      - name: Comando unico (ruff, mypy, lint-imports, pytest)
+        run: .venv/bin/python scripts/verificar.py
