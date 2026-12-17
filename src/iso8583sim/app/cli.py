@@ -42,6 +42,14 @@ LOG_DIR_ENV = "ISO8583SIM_LOG_DIR"
 _DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
+class _LoteExit(Iso8583SimError):
+    """Salida anticipada de ``lote``: un paso la lanza con su código y ``_run_lote`` la captura."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
 def _parse_date(text: str) -> datetime:
     """Convierte ``AAAA-MM-DD`` estricto (10 caracteres, dígitos ASCII, fecha real) a medianoche."""
     if len(text) != 10 or _DATE_PATTERN.fullmatch(text) is None:
@@ -126,19 +134,24 @@ def _argument_error(args: argparse.Namespace) -> str | None:
 
 def _generate(args: argparse.Namespace) -> tuple[tuple[BatchRecord, ...], tuple[ReversalRecord, ...]]:
     """Filas 4 y 5: genera el lote (autorizado o no) y, si se piden, sus reversos."""
-    if args.autorizar:
-        records = generate_authorized_batch(args.semilla, args.cantidad, args.inicio, args.dias)
-    else:
-        records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
-    reversals: tuple[ReversalRecord, ...] = ()
-    if args.reversos_salida is not None:
-        reversals = generate_reversals(
-            records,
-            args.semilla,
-            args.reversos_por_mil,
-            args.timeout_por_mil or 0,
-            args.reintento_por_mil or 0,
-        )
+    try:
+        if args.autorizar:
+            records = generate_authorized_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+        else:
+            records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+        reversals: tuple[ReversalRecord, ...] = ()
+        if args.reversos_salida is not None:
+            reversals = generate_reversals(
+                records,
+                args.semilla,
+                args.reversos_por_mil,
+                args.timeout_por_mil or 0,
+                args.reintento_por_mil or 0,
+            )
+    except InvalidParameterError as exc:
+        raise _LoteExit(EXIT_USAGE, str(exc)) from exc
+    except BatchError as exc:
+        raise _LoteExit(EXIT_BATCH, str(exc)) from exc
     return records, reversals
 
 
@@ -160,34 +173,34 @@ def _export(
     reversals: tuple[ReversalRecord, ...],
 ) -> list[str]:
     """Fila 7: escribe los archivos y devuelve las líneas de salida (sin imprimirlas)."""
-    written = export_batch_jsonl(args.salida, records, args.sobrescribir)
-    lines = [f"lote: {written} -> {args.salida}"]
-    if args.reversos_salida is not None:
-        written = export_reversals_jsonl(
-            args.reversos_salida, reversals, args.sobrescribir, schema_version=3
-        )
-        lines.append(f"reversos: {written} -> {args.reversos_salida}")
+    try:
+        written = export_batch_jsonl(args.salida, records, args.sobrescribir)
+        lines = [f"lote: {written} -> {args.salida}"]
+        if args.reversos_salida is not None:
+            written = export_reversals_jsonl(
+                args.reversos_salida, reversals, args.sobrescribir, schema_version=3
+            )
+            lines.append(f"reversos: {written} -> {args.reversos_salida}")
+    except ExportError as exc:
+        raise _LoteExit(EXIT_DESTINATION, str(exc)) from exc
     return lines
+
+
+def _raise_if_message(code: int, message: str | None) -> None:
+    """Lanza ``_LoteExit(code, message)`` si hay mensaje (``is not None``: el vacío también falla)."""
+    if message is not None:
+        raise _LoteExit(code, message)
 
 
 def _run_lote(args: argparse.Namespace) -> int:
     """Ejecuta ``lote`` en el orden de validación del contrato (el primero que falla gana)."""
-    message = _argument_error(args)
-    if message is not None:
-        return _fail(EXIT_USAGE, message)
     try:
+        _raise_if_message(EXIT_USAGE, _argument_error(args))
         records, reversals = _generate(args)
-    except InvalidParameterError as exc:
-        return _fail(EXIT_USAGE, str(exc))
-    except BatchError as exc:
-        return _fail(EXIT_BATCH, str(exc))
-    message = _first_destination_error(args)
-    if message is not None:
-        return _fail(EXIT_DESTINATION, message)
-    try:
+        _raise_if_message(EXIT_DESTINATION, _first_destination_error(args))
         lines = _export(args, records, reversals)
-    except ExportError as exc:
-        return _fail(EXIT_DESTINATION, str(exc))
+    except _LoteExit as exit_:
+        return _fail(exit_.code, str(exit_))
     for line in lines:
         print(line)
     return EXIT_OK
