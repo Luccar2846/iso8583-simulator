@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from itertools import accumulate
 
 from iso8583sim.features.generation.acceptors import ACCEPTORS, Acceptor, Channel
-from iso8583sim.features.generation.cards import Card
+from iso8583sim.features.generation.cards import SPEND_SIGMA, Card
 from iso8583sim.features.generation.errors import InvalidParameterError
 
 MAX_BATCH_SIZE = 100_000
@@ -156,8 +156,9 @@ def generate_transactions(
             amount = rng.choices(ATM_AMOUNTS[currency], cum_weights=atm_cum)[0]
         else:
             median, sigma = _LOGNORMAL[channel]
-            mu = math.log(median * AMOUNT_SCALE[currency])
-            amount = min(max(round(rng.lognormvariate(mu, sigma)), MIN_AMOUNT), MAX_AMOUNT)
+            mu = math.log(median * AMOUNT_SCALE[currency] * card.spend_factor)
+            within = math.sqrt(sigma**2 - SPEND_SIGMA**2)
+            amount = min(max(round(rng.lognormvariate(mu, within)), MIN_AMOUNT), MAX_AMOUNT)
         response = rng.choices(response_codes, cum_weights=response_cum)[0]
         auth_code = f"{rng.randrange(10**6):06d}" if response == "00" else None
         drafts.append(
