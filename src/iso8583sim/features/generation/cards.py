@@ -10,6 +10,8 @@ from iso8583sim.features.generation.pan import MAX_SEQUENCE, generate_pan
 DEFAULT_POOL_SIZE = 3500
 MAX_POOL_SIZE = 100_000
 ACTIVITY_CAP = 100.0
+SPEND_SIGMA = 0.6
+SPEND_CAP = 10.0
 ISSUER_WEIGHTS: tuple[tuple[str, int], ...] = (("00", 35), ("01", 25), ("02", 25), ("03", 15))
 
 _PARETO_SHAPE = 1.5
@@ -17,11 +19,12 @@ _PARETO_SHAPE = 1.5
 
 @dataclass(frozen=True)
 class Card:
-    """Tarjeta sintética: PAN, emisor y peso de actividad (Pareto con tope)."""
+    """Tarjeta sintética: PAN, emisor, peso de actividad (Pareto con tope) y perfil de gasto."""
 
     pan: str
     issuer: Issuer
     activity: float
+    spend_factor: float
 
 
 def _issuer_quotas(size: int) -> list[int]:
@@ -49,11 +52,15 @@ def build_card_pool(seed: int, size: int = DEFAULT_POOL_SIZE) -> tuple[Card, ...
         issuer = issuers_by_code[code]
         pairs.extend((issuer, sequence) for sequence in rng.sample(range(MAX_SEQUENCE + 1), quota))
     rng.shuffle(pairs)
+    spend_rng = random.Random(f"spend:{seed}")
     return tuple(
         Card(
             pan=generate_pan(issuer, sequence),
             issuer=issuer,
             activity=min(rng.paretovariate(_PARETO_SHAPE), ACTIVITY_CAP),
+            spend_factor=min(
+                max(spend_rng.lognormvariate(0.0, SPEND_SIGMA), 1 / SPEND_CAP), SPEND_CAP
+            ),
         )
         for issuer, sequence in pairs
     )

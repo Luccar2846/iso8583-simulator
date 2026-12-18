@@ -14,6 +14,8 @@ from iso8583sim.features.generation.cards import (
     DEFAULT_POOL_SIZE,
     ISSUER_WEIGHTS,
     MAX_POOL_SIZE,
+    SPEND_CAP,
+    SPEND_SIGMA,
     Card,
     build_card_pool,
 )
@@ -80,6 +82,8 @@ __all__ = [
     "POS_SIGMA",
     "PROCESSING_CODE",
     "RESPONSE_WEIGHTS",
+    "SPEND_CAP",
+    "SPEND_SIGMA",
     "SYNTHETIC_PREFIX",
     "WINDOW_LIMIT",
     "Acceptor",

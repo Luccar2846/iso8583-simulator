@@ -32,7 +32,7 @@ def model(pool, seed, count):
         status = rng.choices(["active", "blocked", "lost", "stolen"], cum_weights=[970, 985, 995, 1000])[0]
         ecom = rng.randrange(1000) < 900
         headroom = rng.lognormvariate(math.log(2.5), 0.5)
-        expected = card.activity / total * count * 6000 * scale
+        expected = card.activity / total * count * 6000 * scale * card.spend_factor
         available = round(max(50000 * scale, expected) * headroom)
         limit = {"debit": 50000, "credit": 30000}[card.issuer.product] * scale
         out.append(Account(card.pan, status, currency, available, ecom, limit))

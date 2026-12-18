@@ -52,7 +52,7 @@ def build_accounts(pool: tuple[Card, ...], seed: int, count: int) -> tuple[Accou
         status = rng.choices(_STATUSES, cum_weights=_CUM_WEIGHTS)[0]
         ecom_enabled = rng.randrange(1000) < ECOM_ENABLED_PER_MIL
         headroom = rng.lognormvariate(math.log(HEADROOM_MEDIAN), HEADROOM_SIGMA)
-        expected = card.activity / total * count * EXPECTED_TICKET * scale
+        expected = card.activity / total * count * EXPECTED_TICKET * scale * card.spend_factor
         available = round(max(MIN_AVAILABLE * scale, expected) * headroom)
         accounts.append(
             Account(
