@@ -6,16 +6,16 @@ from iso8583sim.domain.batch import BatchRecord
 from iso8583sim.domain.reversals import (
     MAX_PER_MILLE,
     RETRY_CAUSE,
-    RETRY_DELAY,
     RETRY_REQUEST_MTI,
     RETRY_RESPONSE_MTI,
     REVERSAL_REQUEST_MTI,
     REVERSAL_RESPONSE_MTI,
-    DELAYS,
     ReversalRecord,
+    attempt_moment,
     choose_reversals,
     reversal_fields,
     reversal_pair,
+    reversal_stan,
 )
 from iso8583sim.features.codec import CodecError, Message, decode, encode
 from iso8583sim.features.generation import InvalidParameterError
@@ -129,8 +129,9 @@ def generate_reversals(
     for position, original_index in enumerate(sorted(chosen)):
         record = records[original_index]
         cause = chosen[original_index]
-        moment = record.transaction.timestamp + DELAYS[cause]
-        stan = f"{(total + position) % 999_999 + 1:06d}"
+        original_time = record.transaction.timestamp
+        moment = attempt_moment(original_time, cause, 0)
+        stan = reversal_stan(total, position)
         attempts = retries.get(original_index, 0)
         fields = reversal_fields(record, moment, stan)
         request, response = reversal_pair(
@@ -138,7 +139,7 @@ def generate_reversals(
         )
         add(original_index, moment, cause, request, response)
         for number in range(1, attempts + 1):
-            retry_moment = moment + RETRY_DELAY * number
+            retry_moment = attempt_moment(original_time, cause, number)
             retry_fields = reversal_fields(record, retry_moment, stan)
             request, response = reversal_pair(
                 retry_fields, RETRY_REQUEST_MTI, RETRY_RESPONSE_MTI, number == attempts

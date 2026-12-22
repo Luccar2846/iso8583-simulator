@@ -35,6 +35,8 @@ RESPONSE_WEIGHTS: tuple[tuple[str, int], ...] = (
 )
 CURRENCY_BY_COUNTRY: dict[str, str] = {"840": "840", "484": "484"}
 AMOUNT_SCALE: dict[str, int] = {"840": 1, "484": 18}
+# POS_SIGMA y ECOM_SIGMA son la dispersión total (ln) de los montos del canal entre todas las tarjetas.
+# Cada monto se sortea con sqrt(sigma**2 - SPEND_SIGMA**2) alrededor de mediana × perfil de la tarjeta.
 POS_MEDIAN = 3000
 POS_SIGMA = 1.0
 ECOM_MEDIAN = 4500

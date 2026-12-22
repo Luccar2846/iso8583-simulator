@@ -61,7 +61,8 @@ python3.13 -m venv .venv-readme
 | Plataforma | Estado de verificación |
 |---|---|
 | Windows | Verificado (spec 002) |
-| Linux/macOS | No verificado |
+| Linux | Verificado (CI, `verificar`) |
+| macOS | No verificado |
 
 ## Verificación
 
@@ -99,6 +100,8 @@ La composición entre features ocurre en `domain` y `usecases`, nunca dentro de 
 - `Reversos no dependen de ninguna exportacion`: impide que el caso de uso de reversos importe `iso8583sim.features.export`.
 - `Autorizacion del lote no depende de ninguna exportacion`: impide que la autorización del lote importe `iso8583sim.features.export`.
 - `Dominio sin E/S`: impide que el dominio, el códec y la generación importen módulos de E/S (`os`, `io`, `sys`, `pathlib`, `tempfile`, `socket`), la API (`fastapi`, `uvicorn`) o la exportación.
+
+Además, `tests/architecture/test_pure_modules.py` recorre el dominio, el códec, la generación y los casos de uso que no exportan: solo pueden importar una lista corta de módulos de la biblioteca estándar, sin funciones de E/S, azar global ni lectura del reloj.
 
 Cada contrato tiene al menos un canario en `tests/architecture/test_contracts_canary.py`: copia el código, agrega un import prohibido y comprueba que `lint-imports` rompe exactamente los contratos esperados (uno solo, salvo que el import alcance por transitividad otro módulo vigilado).
 

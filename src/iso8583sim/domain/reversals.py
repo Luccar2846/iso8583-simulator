@@ -51,6 +51,19 @@ def link_field(original: Message) -> str:
     )
 
 
+def reversal_stan(total: int, position: int) -> str:
+    """STAN (DE 11) de la cadena en ``position``, de un lote de ``total`` registros; da la vuelta tras 999999."""
+    return f"{(total + position) % 999_999 + 1:06d}"
+
+
+def attempt_moment(original: datetime, cause: str, attempt: int) -> datetime:
+    """Hora del intento ``attempt`` (0 es el 0400, 1 a 3 los 0401) de la cadena de causa ``cause``.
+
+    ``cause`` es la causa con la que se eligió el original (``void`` o ``timeout``); otra lanza ``KeyError``.
+    """
+    return original + DELAYS[cause] + RETRY_DELAY * attempt
+
+
 def reversal_fields(record: BatchRecord, moment: datetime, stan: str) -> dict[int, str]:
     """Campos del 0400 (y del 0401) de la original; los valores salen de la petición, no de los bytes."""
     original = record.request.fields
