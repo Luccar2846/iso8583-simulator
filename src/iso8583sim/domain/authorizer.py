@@ -13,6 +13,9 @@ _STATUS_CODES = (("lost", "41"), ("stolen", "43"), ("blocked", "62"))
 _PURCHASE = "00"
 _ATM = "01"
 _ECOM_CONDITION = "59"
+_NOT_FOUND = "25"
+_REVERSAL_OK = "00"
+_NO_FORWARDER = "0" * 11
 
 
 @dataclass(frozen=True)
@@ -37,7 +40,23 @@ class InvalidAccountError(Iso8583SimError, ValueError):
 
 
 class InvalidRequestError(Iso8583SimError, ValueError):
-    """La petición no es un 0200 válido para el códec."""
+    """La petición no es un 0200 (o 0400) válido para el códec."""
+
+
+@dataclass(frozen=True)
+class _Original:
+    """Lo que el autorizador recuerda de un 0200 que decidió."""
+
+    pan: str
+    kind: str
+    amount: int
+    local_date: str
+    approved: bool
+
+
+def _link_key(mti: str, fields: dict[int, str]) -> str:
+    """DE 90 que corresponde a una petición original (42 dígitos)."""
+    return f"{mti}{fields[11]}{fields[7]}{fields[32].rjust(11, '0')}{_NO_FORWARDER}"
 
 
 def _is_digits(value: object, min_len: int, max_len: int) -> bool:
@@ -89,6 +108,8 @@ class Authorizer:
         self._available = {account.pan: account.available for account in accounts}
         self._atm_used: dict[tuple[str, str], int] = {}
         self._approvals = 0
+        self._originals: dict[str, _Original] = {}
+        self._reversed: set[str] = set()
 
     def available(self, pan: str) -> int:
         """Disponible actual del PAN; ``KeyError`` si no tiene cuenta."""
@@ -137,13 +158,52 @@ class Authorizer:
         code = self._decide(fields)
         response = {number: fields[number] for number in _COPIED_FIELDS}
         response[39] = code
-        if code == "00":
-            pan = fields[2]
-            amount = int(fields[4])
-            self._available[pan] -= amount
-            if fields[3][:2] == _ATM:
-                key = (pan, fields[13])
-                self._atm_used[key] = self._atm_used.get(key, 0) + amount
+        approved = code == "00"
+        self._originals[_link_key(request.mti, fields)] = _Original(
+            pan=fields[2],
+            kind=fields[3][:2],
+            amount=int(fields[4]),
+            local_date=fields[13],
+            approved=approved,
+        )
+        if approved:
+            self._apply(fields)
             self._approvals += 1
             response[38] = f"{self._approvals:06d}"
         return Message("0210", dict(sorted(response.items())))
+
+    def _apply(self, fields: dict[int, str]) -> None:
+        pan = fields[2]
+        amount = int(fields[4])
+        self._available[pan] -= amount
+        if fields[3][:2] == _ATM:
+            key = (pan, fields[13])
+            self._atm_used[key] = self._atm_used.get(key, 0) + amount
+
+    def _undo(self, original: _Original) -> None:
+        self._available[original.pan] += original.amount
+        if original.kind == _ATM:
+            key = (original.pan, original.local_date)
+            self._atm_used[key] = self._atm_used.get(key, 0) - original.amount
+
+    def reverse(self, request: Message) -> Message:
+        """Procesa el 0400 de una original que este autorizador decidió y devuelve el 0410."""
+        if type(request) is not Message or request.mti != "0400":
+            raise InvalidRequestError("Se esperaba un Message 0400")
+        try:
+            encode(request)
+        except CodecError as exc:
+            raise InvalidRequestError("El 0400 no es válido para el códec") from exc
+        fields = request.fields
+        link = fields[90]
+        original = self._originals.get(link)
+        if original is None:
+            code = _NOT_FOUND
+        else:
+            code = _REVERSAL_OK
+            if original.approved and link not in self._reversed:
+                self._undo(original)
+                self._reversed.add(link)
+        response = {number: fields[number] for number in (*_COPIED_FIELDS, 90)}
+        response[39] = code
+        return Message("0410", dict(sorted(response.items())))
