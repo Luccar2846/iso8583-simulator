@@ -44,6 +44,8 @@ EXPECTED_NAMES = {
         "_FORWARDING_INSTITUTION",
         "ReversalRecord",
         "link_field",
+        "reversal_stan",
+        "attempt_moment",
         "reversal_fields",
         "reversal_pair",
         "choose_reversals",

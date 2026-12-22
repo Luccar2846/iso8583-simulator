@@ -180,7 +180,7 @@ def test_changing_one_card_only_changes_its_amounts():
 
 
 def test_amount_is_lognormal_of_profile_scaled_median():
-    """El monto reproduce la fórmula del contrato con un flujo de azar paralelo al del generador."""
+    """Con el mismo azar, el monto con perfil f es f veces el monto con perfil 1, salvo redondeo y topes."""
     pool = build_card_pool(11, 100)
     txs = generate_transactions(pool, 11, 500, START)
     flat = generate_transactions(

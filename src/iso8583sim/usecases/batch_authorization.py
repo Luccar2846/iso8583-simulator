@@ -37,11 +37,10 @@ def authorize_batch(
             auth_code=response.fields.get(38),
         )
         result.append(
-            BatchRecord(
+            replace(
+                record,
                 transaction=transaction,
-                request=record.request,
                 response=response,
-                request_wire=record.request_wire,
                 response_wire=encode(response),
             )
         )
