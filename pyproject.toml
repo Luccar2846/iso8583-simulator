@@ -98,6 +98,7 @@ containers = ["iso8583sim.usecases"]
 layers = [
     "export | export_reversals",
     "reversals | batch_authorization",
+    "fraud",
     "batch",
 ]
 
@@ -106,7 +107,7 @@ name = "Dominio por capas"
 type = "layers"
 containers = ["iso8583sim.domain"]
 layers = [
-    "reversals | accounts",
+    "reversals | accounts | fraud",
     "batch | authorizer",
 ]
 

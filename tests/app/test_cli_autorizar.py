@@ -162,7 +162,7 @@ def test_arguments_passed_to_use_case(tmp_path, capsys, monkeypatch):
     args = ["lote", "--semilla", "-3", "--cantidad", "25", "--inicio", "2026-03-04", "--dias",
             "5", "--salida", str(tmp_path / "l"), "--autorizar"]
     assert run(args, capsys)[0] == 0
-    assert seen == [(-3, 25, datetime(2026, 3, 4), 5)]
+    assert seen == [(-3, 25, datetime(2026, 3, 4), 5, None)]
 
 
 def test_flag_takes_no_value(tmp_path, capsys):

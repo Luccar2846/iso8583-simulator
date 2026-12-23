@@ -18,6 +18,14 @@ def _message_to_dict(message: Message, wire: bytes) -> dict:
     }
 
 
+def _label_to_dict(record: BatchRecord) -> dict | None:
+    """``None`` si el registro no tiene etiqueta; si la tiene, ``{"fraud", "pattern"}``."""
+    label = record.label
+    if label is None:
+        return None
+    return {"fraud": label.fraud, "pattern": label.pattern}
+
+
 def record_to_dict(record: BatchRecord, index: int) -> dict:
     """Convierte un registro del lote en el dict de una línea JSONL (claves en orden de contrato)."""
     ts = record.transaction.timestamp
@@ -29,7 +37,7 @@ def record_to_dict(record: BatchRecord, index: int) -> dict:
         ),
         "request": _message_to_dict(record.request, record.request_wire),
         "response": _message_to_dict(record.response, record.response_wire),
-        "label": None,
+        "label": _label_to_dict(record),
     }
 
 

@@ -156,6 +156,6 @@ def test_layer_directories_have_the_expected_files() -> None:
         return {p.name for p in (SRC_ROOT / sub).glob("*.py")}
 
     assert py_files("app") == {"__init__.py", "cli.py", "main.py"}
-    assert py_files("usecases") == {"__init__.py", "batch_authorization.py"} | {m + ".py" for m in MOVED_MODULES}
-    assert py_files("domain") == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "reversals.py"}
+    assert py_files("usecases") == {"__init__.py", "batch_authorization.py", "fraud.py"} | {m + ".py" for m in MOVED_MODULES}
+    assert py_files("domain") == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "fraud.py", "reversals.py"}
     assert py_files("shared") == {"__init__.py", "errors.py"}

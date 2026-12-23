@@ -25,6 +25,7 @@ from iso8583sim.domain.reversals import ReversalRecord
 from iso8583sim.shared import Iso8583SimError
 from iso8583sim.usecases.batch import BatchError, generate_batch
 from iso8583sim.usecases.batch_authorization import generate_authorized_batch
+from iso8583sim.usecases.fraud import inject_fraud
 from iso8583sim.usecases.export import export_batch_jsonl
 from iso8583sim.usecases.export_reversals import export_reversals_jsonl
 from iso8583sim.usecases.reversals import generate_reversals
@@ -74,6 +75,7 @@ def _build_parser() -> argparse.ArgumentParser:
     lote.add_argument("--reversos-por-mil", type=int, default=None)
     lote.add_argument("--timeout-por-mil", type=int, default=None)
     lote.add_argument("--reintento-por-mil", type=int, default=None)
+    lote.add_argument("--fraude-por-mil", type=int, default=None)
     lote.add_argument("--sobrescribir", action="store_true")
     lote.add_argument("--autorizar", action="store_true")
     return parser
@@ -136,9 +138,13 @@ def _generate(args: argparse.Namespace) -> tuple[tuple[BatchRecord, ...], tuple[
     """Filas 4 y 5: genera el lote (autorizado o no) y, si se piden, sus reversos."""
     try:
         if args.autorizar:
-            records = generate_authorized_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+            records = generate_authorized_batch(
+                args.semilla, args.cantidad, args.inicio, args.dias, args.fraude_por_mil
+            )
         else:
             records = generate_batch(args.semilla, args.cantidad, args.inicio, args.dias)
+            if args.fraude_por_mil is not None:
+                records = inject_fraud(records, args.semilla, args.fraude_por_mil)
         reversals: tuple[ReversalRecord, ...] = ()
         if args.reversos_salida is not None:
             reversals = generate_reversals(

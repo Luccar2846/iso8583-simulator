@@ -70,6 +70,7 @@ def test_record_is_frozen_with_the_documented_field_order() -> None:
         "response",
         "request_wire",
         "response_wire",
+        "label",
     ]
     record = generate_batch(SEED, 1, START)[0]
     with pytest.raises(dataclasses.FrozenInstanceError):
