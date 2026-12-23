@@ -242,7 +242,7 @@ def test_first_keeps_card_and_amount_and_followers_take_first_card() -> None:
 def test_large_batch_is_fast() -> None:
     import time
 
-    records = generate_batch(2, 100_000, START, 31)
+    records = timeline([(index * 27, "P") for index in range(100_000)])
     began = time.perf_counter()
     choose_bursts(records, 1, 100)
     assert time.perf_counter() - began < 3

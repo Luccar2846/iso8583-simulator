@@ -81,9 +81,9 @@ EXPECTED_NAMES = {
         "_CUM_WEIGHTS",
         "build_accounts",
     },
-    "usecases/batch.py": {"BatchError", "_round_trip", "generate_batch"},
+    "usecases/batch.py": {"BatchError", "round_trip", "generate_batch"},
     "usecases/fraud.py": {"_validate_rates", "inject_fraud"},
-    "usecases/reversals.py": {"_validate", "_round_trip", "_checked", "generate_reversals"},
+    "usecases/reversals.py": {"_validate", "_checked", "generate_reversals"},
     "usecases/batch_authorization.py": {"authorize_batch", "generate_authorized_batch"},
 }
 
@@ -147,15 +147,19 @@ def test_usecases_do_not_reexport_domain_names() -> None:
 
 
 def test_usecases_keep_encode_and_decode_at_module_level() -> None:
-    # Las pruebas sustituyen ``encode`` y ``decode`` en el módulo del caso de uso.
-    for relative in ("usecases/batch.py", "usecases/reversals.py"):
-        imported = {
-            alias.name
-            for node in _tree(relative).body
-            if isinstance(node, ast.ImportFrom) and node.module == "iso8583sim.features.codec"
-            for alias in node.names
-        }
-        assert {"encode", "decode"} <= imported
+    # Las pruebas sustituyen ``encode`` y ``decode`` en ``usecases.batch``, el único caso de uso que
+    # los importa: los demás usan ``round_trip`` (spec 031).
+    importers = {
+        path.name
+        for path in (PACKAGE / "usecases").glob("*.py")
+        for node in ast.walk(_tree(f"usecases/{path.name}"))
+        if isinstance(node, ast.ImportFrom)
+        and (node.module or "").startswith("iso8583sim.features.codec")
+        and {"encode", "decode"} & {alias.name for alias in node.names}
+    }
+    assert importers == {"batch.py"}
+    names = {a.name for n in _tree("usecases/batch.py").body if isinstance(n, ast.ImportFrom) for a in n.names}
+    assert {"encode", "decode"} <= names
 
 
 def _called_builtins(path: Path) -> list[str]:

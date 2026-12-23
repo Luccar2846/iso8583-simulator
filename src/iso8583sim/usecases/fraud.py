@@ -12,8 +12,8 @@ from iso8583sim.domain.fraud import (
     choose_bursts,
     choose_frauds,
 )
-from iso8583sim.features.codec import encode
 from iso8583sim.features.generation import InvalidParameterError
+from iso8583sim.usecases.batch import BatchError, round_trip
 
 
 def _validate_rates(rates: object) -> None:
@@ -42,7 +42,9 @@ def inject_fraud(
     las ráfagas y el monto atípico elige entre el resto. Los elegidos llevan sus cambios, sus dos
     mensajes codificados otra vez y la etiqueta de fraude; los demás quedan iguales con
     ``NOT_FRAUD``. Valida, en orden: ``records``, que no estén etiquetados, ``seed`` y ``rates``;
-    todo con ``InvalidParameterError``.
+    todo con ``InvalidParameterError``. Cada mensaje rehecho pasa por ``round_trip``; se procesan
+    todos los elegidos y, si alguno falla, se lanza ``BatchError`` (paso ``fraude``) con la cantidad
+    de registros que fallaron y el índice del primero en el lote.
     """
     if (
         type(records) is not tuple
@@ -60,19 +62,23 @@ def inject_fraud(
     bursts = choose_bursts(records, seed, rates.burst)
     frauds = choose_frauds(records, seed, rates.atypical, frozenset(bursts))
     result = []
+    failed = 0
+    first_index = -1
     for index, record in enumerate(records):
         if index in bursts or index in frauds:
             if index in bursts:
                 changed = burst_record(record, *bursts[index])
             else:
                 changed = atypical_record(record, frauds[index])
-            result.append(
-                replace(
-                    changed,
-                    request_wire=encode(changed.request),
-                    response_wire=encode(changed.response),
-                )
-            )
+            request_ok, request_wire = round_trip(changed.request)
+            response_ok, response_wire = round_trip(changed.response)
+            if not (request_ok and response_ok):
+                if failed == 0:
+                    first_index = index
+                failed += 1
+            result.append(replace(changed, request_wire=request_wire, response_wire=response_wire))
         else:
             result.append(replace(record, label=NOT_FRAUD))
+    if failed:
+        raise BatchError(failed, len(records), first_index, "fraude")
     return tuple(result)

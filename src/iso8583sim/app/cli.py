@@ -2,8 +2,9 @@
 
 Solo hay un subcomando, ``lote``. No reimplementa nada: delega en la generación y la
 exportación de la biblioteca. Los reversos se exportan siempre con el esquema 3. Con
-``--autorizar`` el lote lo decide el autorizador por reglas (``generate_authorized_batch``) y los
-reversos salen de ese lote.
+``--fraude-por-mil`` y ``--rafaga-por-mil`` el lote lleva fraude etiquetado (``inject_fraud``). Con
+``--autorizar`` el lote lo decide el autorizador por reglas (``generate_authorized_batch``), después
+del fraude, y los reversos salen de ese lote.
 
 Códigos de salida: 0 éxito; 2 error de uso o de parámetros; 3 destino no utilizable o error
 de escritura; 4 el lote no hace la ida y vuelta por el códec; 5 error propio no previsto, incluidos
