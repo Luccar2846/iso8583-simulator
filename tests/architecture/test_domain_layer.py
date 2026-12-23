@@ -22,8 +22,19 @@ EXPECTED_NAMES = {
         "REQUEST_MTI",
         "RESPONSE_MTI",
         "APPROVED",
+        "FraudLabel",
         "BatchRecord",
         "transaction_to_messages",
+    },
+    "domain/fraud.py": {
+        "ATYPICAL_AMOUNT",
+        "ATYPICAL_MIN_RATIO",
+        "ATYPICAL_MAX_RATIO",
+        "MAX_FRAUD_PER_MILLE",
+        "NOT_FRAUD",
+        "atypical_threshold",
+        "choose_frauds",
+        "atypical_record",
     },
     "domain/reversals.py": {
         "REVERSAL_REQUEST_MTI",
@@ -63,6 +74,7 @@ EXPECTED_NAMES = {
         "build_accounts",
     },
     "usecases/batch.py": {"BatchError", "_round_trip", "generate_batch"},
+    "usecases/fraud.py": {"inject_fraud"},
     "usecases/reversals.py": {"_validate", "_round_trip", "_checked", "generate_reversals"},
     "usecases/batch_authorization.py": {"authorize_batch", "generate_authorized_batch"},
 }
@@ -103,7 +115,7 @@ def test_domain_init_is_only_a_docstring() -> None:
 
 def test_domain_and_usecases_files_are_exactly_the_expected() -> None:
     domain = {p.name for p in (PACKAGE / "domain").glob("*.py")}
-    assert domain == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "reversals.py"}
+    assert domain == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "fraud.py", "reversals.py"}
     usecases = {p.name for p in (PACKAGE / "usecases").glob("*.py")}
     assert usecases == {
         "__init__.py",
@@ -111,6 +123,7 @@ def test_domain_and_usecases_files_are_exactly_the_expected() -> None:
         "batch_authorization.py",
         "export.py",
         "export_reversals.py",
+        "fraud.py",
         "reversals.py",
     }
 
@@ -199,11 +212,12 @@ def test_contract_configuration_keeps_exact_lists() -> None:
     assert contracts["Casos de uso por capas"]["layers"] == [
         "export | export_reversals",
         "reversals | batch_authorization",
+        "fraud",
         "batch",
     ]
     assert contracts["Dominio por capas"]["containers"] == ["iso8583sim.domain"]
     assert contracts["Dominio por capas"]["layers"] == [
-        "reversals | accounts",
+        "reversals | accounts | fraud",
         "batch | authorizer",
     ]
     assert contracts["Autorizador solo depende del codec"]["source_modules"] == [

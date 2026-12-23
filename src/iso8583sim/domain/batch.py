@@ -10,6 +10,14 @@ RESPONSE_MTI = "0210"
 APPROVED = "00"
 
 @dataclass(frozen=True)
+class FraudLabel:
+    """Etiqueta de fraude de un registro: si lo es y con qué patrón (``None`` si no lo es)."""
+
+    fraud: bool
+    pattern: str | None
+
+
+@dataclass(frozen=True)
 class BatchRecord:
     """Una transacción con su par de mensajes 0200/0210 y los bytes codificados de cada uno."""
 
@@ -18,6 +26,7 @@ class BatchRecord:
     response: Message
     request_wire: bytes
     response_wire: bytes
+    label: FraudLabel | None = None
 
 def transaction_to_messages(tx: Transaction) -> tuple[Message, Message]:
     """Convierte una transacción en ``(petición 0200, respuesta 0210)``; no codifica.

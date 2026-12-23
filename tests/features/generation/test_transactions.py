@@ -286,7 +286,8 @@ def test_lognormal_amounts(batch, channel, currency, median, tolerance):
     observed = statistics.median(amounts)
     assert abs(observed - median) <= tolerance * median
     assert statistics.mean(amounts) > 1.3 * observed
-    assert all(500 <= amount <= 1_000_000 for amount in amounts)
+    cap = {"840": 1_000_000, "484": 18_000_000}[currency]
+    assert all(500 <= amount <= cap for amount in amounts)
 
 
 def test_amount_floor_is_applied(batch):
@@ -298,15 +299,14 @@ def test_amount_floor_is_applied(batch):
     assert len(floor) >= 100
 
 
-def test_amount_cap_is_applied(batch):
-    capped = [
-        tx
-        for tx in batch
-        if tx.acceptor.channel is not Channel.ATM
-        and tx.currency == "484"
-        and tx.amount == 1_000_000
-    ]
-    assert len(capped) >= 5
+def test_amount_cap_is_applied():
+    pool = tuple(dataclasses.replace(card, spend_factor=50.0) for card in build_card_pool(42))
+    amounts: dict[str, list[int]] = {"840": [], "484": []}
+    for tx in generate_transactions(pool, 42, 5000, datetime(2026, 3, 1)):
+        amounts[tx.currency].append(tx.amount)
+    for currency, cap in (("840", 1_000_000), ("484", 18_000_000)):
+        assert max(amounts[currency]) == cap
+        assert amounts[currency].count(cap) >= 5
 
 
 # e. Respuestas

@@ -59,6 +59,23 @@ _LOGNORMAL = {
     Channel.POS: (POS_MEDIAN, POS_SIGMA),
     Channel.ECOM: (ECOM_MEDIAN, ECOM_SIGMA),
 }
+
+
+def max_amount(currency: str) -> int:
+    """Tope del monto de una compra en la moneda dada: ``MAX_AMOUNT * AMOUNT_SCALE[currency]``."""
+    return MAX_AMOUNT * AMOUNT_SCALE[currency]
+
+
+def usual_amount(card: Card, channel: Channel) -> float:
+    """Monto habitual de la tarjeta en el canal: mediana × escala de su moneda × ``spend_factor``.
+
+    ATM no tiene mediana: lanza ``KeyError``.
+    """
+    median, _ = _LOGNORMAL[channel]
+    currency = CURRENCY_BY_COUNTRY[card.issuer.country]
+    return median * AMOUNT_SCALE[currency] * card.spend_factor
+
+
 _ACCEPTORS_BY_CHANNEL: dict[Channel, tuple[Acceptor, ...]] = {
     channel: tuple(a for a in ACCEPTORS if a.channel is channel) for channel, _ in CHANNEL_WEIGHTS
 }
@@ -157,10 +174,10 @@ def generate_transactions(
         if channel is Channel.ATM:
             amount = rng.choices(ATM_AMOUNTS[currency], cum_weights=atm_cum)[0]
         else:
-            median, sigma = _LOGNORMAL[channel]
-            mu = math.log(median * AMOUNT_SCALE[currency] * card.spend_factor)
+            _, sigma = _LOGNORMAL[channel]
+            mu = math.log(usual_amount(card, channel))
             within = math.sqrt(sigma**2 - SPEND_SIGMA**2)
-            amount = min(max(round(rng.lognormvariate(mu, within)), MIN_AMOUNT), MAX_AMOUNT)
+            amount = min(max(round(rng.lognormvariate(mu, within)), MIN_AMOUNT), max_amount(currency))
         response = rng.choices(response_codes, cum_weights=response_cum)[0]
         auth_code = f"{rng.randrange(10**6):06d}" if response == "00" else None
         drafts.append(

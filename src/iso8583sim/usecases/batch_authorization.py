@@ -9,6 +9,7 @@ from iso8583sim.domain.batch import BatchRecord
 from iso8583sim.features.codec import encode
 from iso8583sim.features.generation import InvalidParameterError, build_card_pool
 from iso8583sim.usecases.batch import generate_batch
+from iso8583sim.usecases.fraud import inject_fraud
 
 
 def authorize_batch(
@@ -48,14 +49,21 @@ def authorize_batch(
 
 
 def generate_authorized_batch(
-    seed: int, count: int, start: datetime, days: int = 7
+    seed: int,
+    count: int,
+    start: datetime,
+    days: int = 7,
+    fraud_per_mille: int | None = None,
 ) -> tuple[BatchRecord, ...]:
     """Genera el lote de ``seed`` y lo autoriza con las cuentas de su mismo pool.
 
     El pool es ``build_card_pool(seed)``, el mismo que usa ``generate_batch``, y las cuentas
     son ``build_accounts(pool, seed, count)``. Los argumentos inválidos lanzan la misma
-    excepción que ``generate_batch``; ``BatchError`` se propaga sin cambios.
+    excepción que ``generate_batch``; ``BatchError`` se propaga sin cambios. Si
+    ``fraud_per_mille`` no es ``None``, el fraude se inyecta (``inject_fraud``) antes de autorizar.
     """
     pool = build_card_pool(seed)
     records = generate_batch(seed, count, start, days, pool=pool)
+    if fraud_per_mille is not None:
+        records = inject_fraud(records, seed, fraud_per_mille)
     return authorize_batch(records, build_accounts(pool, seed, count))
