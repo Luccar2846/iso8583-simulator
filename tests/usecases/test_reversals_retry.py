@@ -7,7 +7,7 @@ from datetime import datetime
 
 import pytest
 
-from iso8583sim.usecases import reversals
+from iso8583sim.usecases import batch
 from iso8583sim.domain.batch import BatchRecord, transaction_to_messages
 from iso8583sim.usecases.batch import BatchError, generate_batch
 from iso8583sim.domain.reversals import ReversalRecord
@@ -587,7 +587,7 @@ def test_retry_per_mille_is_validated_before_any_codec_work(
     def boom(message: Message) -> bytes:
         raise AssertionError("no debe codificar")
 
-    monkeypatch.setattr(reversals, "encode", boom)
+    monkeypatch.setattr(batch, "encode", boom)
     _assert_invalid("retry_per_mille", (_record(),), 1, 500, 500, 1001)
 
 
@@ -602,25 +602,25 @@ def test_retry_per_mille_defaults_to_zero_and_can_be_given_by_keyword() -> None:
 
 
 def _fail_encode_for_stans(monkeypatch: pytest.MonkeyPatch, stans: set[str]) -> None:
-    real_encode = reversals.encode
+    real_encode = batch.encode
 
     def fake(message: Message) -> bytes:
         if message.fields[11] in stans:
             raise CodecError("falla simulada")
         return real_encode(message)
 
-    monkeypatch.setattr(reversals, "encode", fake)
+    monkeypatch.setattr(batch, "encode", fake)
 
 
 def _fail_encode_for_mti(monkeypatch: pytest.MonkeyPatch, stan: str, mti: str) -> None:
-    real_encode = reversals.encode
+    real_encode = batch.encode
 
     def fake(message: Message) -> bytes:
         if message.fields[11] == stan and message.mti == mti:
             raise CodecError("falla simulada")
         return real_encode(message)
 
-    monkeypatch.setattr(reversals, "encode", fake)
+    monkeypatch.setattr(batch, "encode", fake)
 
 
 def _retry_counts_for(records: tuple[BatchRecord, ...], seed: int) -> dict[int, int]:
@@ -659,14 +659,14 @@ def test_first_index_of_a_failing_0401_in_the_middle_of_a_chain(
     revs = generate_reversals(records, seed, 0, 1000, 1000)
     assert len(revs) == 3 + 4
     # solo el 0401 numero 2 de la primera cadena (la ultima: lleva la 0411) falla al codificar su 0411
-    real_encode = reversals.encode
+    real_encode = batch.encode
 
     def fake(message: Message) -> bytes:
         if message.mti == "0411" and message.fields[11] == "000003":
             raise CodecError("falla simulada")
         return real_encode(message)
 
-    monkeypatch.setattr(reversals, "encode", fake)
+    monkeypatch.setattr(batch, "encode", fake)
     with pytest.raises(BatchError) as info:
         generate_reversals(records, seed, 0, 1000, 1000)
     assert (info.value.failed, info.value.total, info.value.first_index) == (1, 7, 2)
@@ -711,14 +711,14 @@ def test_the_last_0401_with_both_messages_failing_counts_once(
 ) -> None:
     records = _declined_batch(1)  # n = 1, STAN 000002
     seed = next(s for s in range(500) if _retry_counts_for(records, s) == {0: 1})
-    real_encode = reversals.encode
+    real_encode = batch.encode
 
     def fake(message: Message) -> bytes:
         if message.mti in ("0401", "0411"):
             raise CodecError("falla simulada")
         return real_encode(message)
 
-    monkeypatch.setattr(reversals, "encode", fake)
+    monkeypatch.setattr(batch, "encode", fake)
     with pytest.raises(BatchError) as info:
         generate_reversals(records, seed, 0, 1000, 1000)
     assert (info.value.failed, info.value.total, info.value.first_index) == (1, 2, 1)
@@ -736,7 +736,7 @@ def test_a_failing_response_0411_alone_fails_its_record(monkeypatch: pytest.Monk
 def test_all_records_are_processed_before_batch_error(monkeypatch: pytest.MonkeyPatch) -> None:
     records = _declined_batch(3)
     seen: list[tuple[str, str]] = []
-    real_encode = reversals.encode
+    real_encode = batch.encode
 
     def fake(message: Message) -> bytes:
         seen.append((message.mti, message.fields[11]))
@@ -744,7 +744,7 @@ def test_all_records_are_processed_before_batch_error(monkeypatch: pytest.Monkey
             raise CodecError("falla simulada")
         return real_encode(message)
 
-    monkeypatch.setattr(reversals, "encode", fake)
+    monkeypatch.setattr(batch, "encode", fake)
     with pytest.raises(BatchError):
         generate_reversals(records, 1, 0, 1000, 1000)
     assert {stan for _, stan in seen} == {"000004", "000005", "000006"}
@@ -770,7 +770,7 @@ def test_real_codec_error_in_the_original_fails_the_whole_chain() -> None:
 def test_round_trip_mismatch_in_a_0401_counts_as_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     records = _declined_batch(1)
     seed = next(s for s in range(500) if _retry_counts_for(records, s) == {0: 1})
-    real_decode = reversals.decode
+    real_decode = batch.decode
 
     def fake(data: bytes) -> Message:
         message = real_decode(data)
@@ -778,7 +778,7 @@ def test_round_trip_mismatch_in_a_0401_counts_as_failure(monkeypatch: pytest.Mon
             return Message(message.mti, {})
         return message
 
-    monkeypatch.setattr(reversals, "decode", fake)
+    monkeypatch.setattr(batch, "decode", fake)
     with pytest.raises(BatchError) as info:
         generate_reversals(records, seed, 0, 1000, 1000)
     assert (info.value.failed, info.value.total, info.value.first_index) == (1, 2, 1)
@@ -787,7 +787,7 @@ def test_round_trip_mismatch_in_a_0401_counts_as_failure(monkeypatch: pytest.Mon
 def test_codec_error_in_decode_of_a_0411_raises_batch_error(monkeypatch: pytest.MonkeyPatch) -> None:
     records = _declined_batch(1)
     seed = next(s for s in range(500) if _retry_counts_for(records, s) == {0: 1})
-    real_decode = reversals.decode
+    real_decode = batch.decode
 
     def fake(data: bytes) -> Message:
         message = real_decode(data)
@@ -795,7 +795,7 @@ def test_codec_error_in_decode_of_a_0411_raises_batch_error(monkeypatch: pytest.
             raise CodecError("falla simulada")
         return message
 
-    monkeypatch.setattr(reversals, "decode", fake)
+    monkeypatch.setattr(batch, "decode", fake)
     with pytest.raises(BatchError) as info:
         generate_reversals(records, seed, 0, 1000, 1000)
     assert (info.value.failed, info.value.total, info.value.first_index) == (1, 2, 1)
@@ -805,7 +805,7 @@ def test_other_exceptions_propagate_with_retries(monkeypatch: pytest.MonkeyPatch
     def boom(message: Message) -> bytes:
         raise RuntimeError("otra")
 
-    monkeypatch.setattr(reversals, "encode", boom)
+    monkeypatch.setattr(batch, "encode", boom)
     with pytest.raises(RuntimeError):
         generate_reversals(_declined_batch(2), 1, 0, 1000, 1000)
 

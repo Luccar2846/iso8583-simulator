@@ -7,9 +7,8 @@ from iso8583sim.domain.accounts import build_accounts
 from iso8583sim.domain.authorizer import Account, Authorizer
 from iso8583sim.domain.batch import BatchRecord
 from iso8583sim.domain.fraud import FraudRates
-from iso8583sim.features.codec import encode
 from iso8583sim.features.generation import InvalidParameterError, build_card_pool
-from iso8583sim.usecases.batch import generate_batch
+from iso8583sim.usecases.batch import BatchError, generate_batch, round_trip
 from iso8583sim.usecases.fraud import inject_fraud
 
 
@@ -19,7 +18,9 @@ def authorize_batch(
     """Decide cada 0200 del lote, en orden y con estado, y devuelve registros coherentes.
 
     Cada llamada crea un ``Authorizer`` nuevo. Reemplaza el 0210, sus bytes y
-    ``response_code``/``auth_code`` de la transacción; lo demás queda igual.
+    ``response_code``/``auth_code`` de la transacción; lo demás queda igual. Cada 0210 nuevo pasa
+    por ``round_trip``; se procesan todos los registros y, si alguno falla, se lanza ``BatchError``
+    (paso ``autorización``). Los errores del autorizador salen en el momento.
     """
     if (
         type(records) is not tuple
@@ -31,21 +32,30 @@ def authorize_batch(
         )
     authorizer = Authorizer(accounts)
     result = []
-    for record in records:
+    failed = 0
+    first_index = -1
+    for index, record in enumerate(records):
         response = authorizer.authorize(record.request)
         transaction = replace(
             record.transaction,
             response_code=response.fields[39],
             auth_code=response.fields.get(38),
         )
+        response_ok, response_wire = round_trip(response)
+        if not response_ok:
+            if failed == 0:
+                first_index = index
+            failed += 1
         result.append(
             replace(
                 record,
                 transaction=transaction,
                 response=response,
-                response_wire=encode(response),
+                response_wire=response_wire,
             )
         )
+    if failed:
+        raise BatchError(failed, len(result), first_index, "autorización")
     return tuple(result)
 
 

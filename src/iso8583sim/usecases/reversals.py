@@ -17,9 +17,9 @@ from iso8583sim.domain.reversals import (
     reversal_pair,
     reversal_stan,
 )
-from iso8583sim.features.codec import CodecError, Message, decode, encode
+from iso8583sim.features.codec import Message
 from iso8583sim.features.generation import InvalidParameterError
-from iso8583sim.usecases.batch import BatchError
+from iso8583sim.usecases.batch import BatchError, round_trip
 
 
 def _validate(
@@ -57,21 +57,11 @@ def _validate(
 
 
 
-def _round_trip(message: Message) -> tuple[bool, bytes]:
-    """Codifica y decodifica; devuelve si el resultado es igual al original y los bytes."""
-    try:
-        wire = encode(message)
-        return decode(wire) == message, wire
-    except CodecError:
-        return False, b""
-
-
-
 def _checked(message: Message | None, failures: list[bool]) -> bytes | None:
     """Codifica y comprueba la ida y vuelta; anota si falló. Sin mensaje no hay bytes ni fallo."""
     if message is None:
         return None
-    ok, wire = _round_trip(message)
+    ok, wire = round_trip(message)
     if not ok:
         failures[0] = True
     return wire
@@ -146,5 +136,5 @@ def generate_reversals(
             )
             add(original_index, retry_moment, RETRY_CAUSE, request, response)
     if failed:
-        raise BatchError(failed, len(result), first_index)
+        raise BatchError(failed, len(result), first_index, "reversos")
     return tuple(result)

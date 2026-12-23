@@ -123,11 +123,11 @@ def choose_bursts(
     tarjeta y monto) y de otras posteriores, a ``BURST_WINDOW`` o menos de la primera, que pasan a
     su tarjeta con un monto habitual en ella. Usa su propio azar, ``random.Random(f"burst:{seed}")``.
     Supone ``records`` ordenado por hora y no valida los tipos. Lanza ``InvalidParameterError`` si
-    la cantidad es 1 o 2 o si no se logra armar la cantidad pedida.
+    la cantidad es positiva pero menor que ``BURST_MIN_SIZE`` o si no se logra armar la cantidad pedida.
     """
     rng = random.Random(f"burst:{seed}")
     wanted = len(records) * per_mille // 1000
-    if wanted in (1, 2):
+    if 0 < wanted < BURST_MIN_SIZE:
         raise InvalidParameterError(
             f"una ráfaga necesita al menos {BURST_MIN_SIZE} transacciones y la tasa da {wanted}",
             parameter="burst_per_mille",

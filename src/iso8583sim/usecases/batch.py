@@ -14,20 +14,30 @@ from iso8583sim.shared import Iso8583SimError
 
 
 class BatchError(Iso8583SimError):
-    """Algún registro del lote no hizo la ida y vuelta por el códec."""
+    """Algún mensaje del lote no hizo la ida y vuelta por el códec.
 
-    def __init__(self, failed: int, total: int, first_index: int) -> None:
-        super().__init__(
+    ``stage`` es el paso que falló: ``generación``, ``fraude``, ``autorización`` o ``reversos``.
+    ``failed`` cuenta registros (en ``reversos``, reversos), ``total`` los registros comprobados y
+    ``first_index`` el índice del primero que falló; en ``reversos``, ``total`` y ``first_index``
+    cuentan reversos, no transacciones del lote. Sin ``stage`` el mensaje no nombra el paso.
+    """
+
+    def __init__(self, failed: int, total: int, first_index: int, stage: str | None = None) -> None:
+        message = (
             f"{failed} de {total} registros no hicieron la ida y vuelta "
             f"(el primero, el índice {first_index})"
         )
+        if stage is not None:
+            message += f"; paso: {stage}"
+        super().__init__(message)
         self.failed = failed
         self.total = total
         self.first_index = first_index
+        self.stage = stage
 
 
 
-def _round_trip(message: Message) -> tuple[bool, bytes]:
+def round_trip(message: Message) -> tuple[bool, bytes]:
     """Codifica y decodifica; devuelve si el resultado es igual al original y los bytes."""
     try:
         wire = encode(message)
@@ -61,13 +71,13 @@ def generate_batch(
     first_index = -1
     for index, tx in enumerate(transactions):
         request, response = transaction_to_messages(tx)
-        request_ok, request_wire = _round_trip(request)
-        response_ok, response_wire = _round_trip(response)
+        request_ok, request_wire = round_trip(request)
+        response_ok, response_wire = round_trip(response)
         if not (request_ok and response_ok):
             if failed == 0:
                 first_index = index
             failed += 1
         records.append(BatchRecord(tx, request, response, request_wire, response_wire))
     if failed:
-        raise BatchError(failed, len(records), first_index)
+        raise BatchError(failed, len(records), first_index, "generación")
     return tuple(records)
