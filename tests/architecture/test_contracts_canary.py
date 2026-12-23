@@ -115,6 +115,30 @@ CASOS = [
         (USECASES,),
     ),
     (
+        "batch->fraud",
+        "usecases/batch.py",
+        "iso8583sim.usecases.fraud",
+        (USECASES,),
+    ),
+    (
+        "fraud->batch_authorization",
+        "usecases/fraud.py",
+        "iso8583sim.usecases.batch_authorization",
+        (USECASES,),
+    ),
+    (
+        "domain.batch->domain.fraud",
+        "domain/batch.py",
+        "iso8583sim.domain.fraud",
+        (DOMINIO,),
+    ),
+    (
+        "domain.fraud->domain.accounts",
+        "domain/fraud.py",
+        "iso8583sim.domain.accounts",
+        (DOMINIO,),
+    ),
+    (
         "domain.batch->domain.reversals",
         "domain/batch.py",
         "iso8583sim.domain.reversals",

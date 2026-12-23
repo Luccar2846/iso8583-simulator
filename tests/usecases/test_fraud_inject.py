@@ -7,7 +7,7 @@ from datetime import datetime
 import pytest
 
 from iso8583sim.domain.batch import BatchRecord, FraudLabel, transaction_to_messages
-from iso8583sim.domain.fraud import NOT_FRAUD, choose_frauds
+from iso8583sim.domain.fraud import NOT_FRAUD, FraudRates, choose_frauds
 from iso8583sim.features.codec import encode
 from iso8583sim.features.generation import InvalidParameterError
 from iso8583sim.usecases.batch import generate_batch
@@ -25,7 +25,7 @@ def plain() -> tuple[BatchRecord, ...]:
 
 
 def test_inject_fraud_full(plain) -> None:
-    result = inject_fraud(plain, SEED, 60)
+    result = inject_fraud(plain, SEED, FraudRates(60))
     chosen = choose_frauds(plain, SEED, 60)
     assert type(result) is tuple and len(result) == len(plain)
     assert len(chosen) == 48
@@ -46,12 +46,12 @@ def test_inject_fraud_full(plain) -> None:
 
 
 def test_input_is_not_mutated(plain) -> None:
-    inject_fraud(plain, SEED, 60)
+    inject_fraud(plain, SEED, FraudRates(60))
     assert all(record.label is None for record in plain)
 
 
 def test_rate_zero_labels_everything_not_fraud(plain) -> None:
-    result = inject_fraud(plain, SEED, 0)
+    result = inject_fraud(plain, SEED, FraudRates(0))
     assert all(record.label == FraudLabel(False, None) for record in result)
     assert [dataclasses.replace(r, label=None) for r in result] == list(plain)
 
@@ -59,7 +59,7 @@ def test_rate_zero_labels_everything_not_fraud(plain) -> None:
 def test_validation_table_and_order(plain) -> None:
     def err(records, seed, per_mille):
         with pytest.raises(InvalidParameterError) as info:
-            inject_fraud(records, seed, per_mille)
+            inject_fraud(records, seed, FraudRates(per_mille))
         return str(info.value), info.value.parameter
 
     msg = "records debe ser una tupla no vacía de BatchRecord"
@@ -78,11 +78,11 @@ def test_validation_table_and_order(plain) -> None:
             "fraud_per_mille debe ser un int entre 0 y 100",
             "fraud_per_mille",
         )
-    inject_fraud(plain, SEED, 100)  # el límite vale
+    inject_fraud(plain, SEED, FraudRates(100))  # el límite vale
 
 
 def test_negative_seed_is_valid(plain) -> None:
-    assert inject_fraud(plain, -5, 10)
+    assert inject_fraud(plain, -5, FraudRates(10))
 
 
 def test_authorized_batch_without_rate_has_no_labels() -> None:
@@ -93,13 +93,13 @@ def test_authorized_batch_without_rate_has_no_labels() -> None:
 
 def test_authorized_batch_with_rate_zero_labels_not_fraud() -> None:
     base = generate_authorized_batch(SEED, 300, START)
-    result = generate_authorized_batch(SEED, 300, START, 7, 0)
+    result = generate_authorized_batch(SEED, 300, START, 7, FraudRates(0))
     assert all(record.label == NOT_FRAUD for record in result)
     assert [dataclasses.replace(r, label=None) for r in result] == list(base)
 
 
 def test_authorized_batch_injects_before_authorizing() -> None:
-    result = generate_authorized_batch(SEED, 500, START, 7, 80)
+    result = generate_authorized_batch(SEED, 500, START, 7, FraudRates(80))
     chosen = choose_frauds(generate_batch(SEED, 500, START), SEED, 80)
     frauds = [i for i, r in enumerate(result) if r.label == FraudLabel(True, "atypical_amount")]
     assert frauds == sorted(chosen)
@@ -120,19 +120,19 @@ def test_authorized_batch_injects_before_authorizing() -> None:
     from iso8583sim.usecases.batch_authorization import authorize_batch
 
     pool = build_card_pool(SEED)
-    injected = inject_fraud(generate_batch(SEED, 500, START, 7, pool=pool), SEED, 80)
+    injected = inject_fraud(generate_batch(SEED, 500, START, 7, pool=pool), SEED, FraudRates(80))
     assert result == authorize_batch(injected, build_accounts(pool, SEED, 500))
 
 
 def test_authorized_batch_rejects_bad_rate() -> None:
     with pytest.raises(InvalidParameterError) as info:
-        generate_authorized_batch(SEED, 100, START, 7, 101)
+        generate_authorized_batch(SEED, 100, START, 7, FraudRates(101))
     assert info.value.parameter == "fraud_per_mille"
 
 
 def test_export_label_null_and_object(plain, tmp_path) -> None:
     assert record_to_dict(plain[0], 0)["label"] is None
-    labeled = inject_fraud(plain, SEED, 100)
+    labeled = inject_fraud(plain, SEED, FraudRates(100))
     fraud_index = next(i for i, r in enumerate(labeled) if r.label.fraud)
     normal_index = next(i for i, r in enumerate(labeled) if not r.label.fraud)
     assert record_to_dict(labeled[fraud_index], 0)["label"] == {

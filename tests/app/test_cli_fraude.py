@@ -6,6 +6,7 @@ from datetime import datetime
 import pytest
 
 from iso8583sim.app import cli
+from iso8583sim.domain.fraud import FraudRates
 from iso8583sim.usecases.batch import generate_batch
 from iso8583sim.usecases.batch_authorization import generate_authorized_batch
 from iso8583sim.usecases.export import export_batch_jsonl
@@ -42,7 +43,7 @@ def test_without_option_label_is_null(tmp_path, capsys) -> None:
 def test_without_autorizar_matches_use_case(tmp_path, capsys) -> None:
     out = tmp_path / "l.jsonl"
     assert run(BASE + ["--salida", str(out), "--fraude-por-mil", "40"], capsys)[0] == 0
-    expected = inject_fraud(generate_batch(42, 1500, START), 42, 40)
+    expected = inject_fraud(generate_batch(42, 1500, START), 42, FraudRates(40))
     assert out.read_bytes() == reference(tmp_path, expected)
     assert sum(line["label"]["fraud"] for line in lines(out)) == 60
 
@@ -51,7 +52,7 @@ def test_with_autorizar_matches_use_case(tmp_path, capsys) -> None:
     out = tmp_path / "l.jsonl"
     args = BASE + ["--salida", str(out), "--fraude-por-mil", "40", "--autorizar"]
     assert run(args, capsys)[0] == 0
-    expected = generate_authorized_batch(42, 1500, START, 7, 40)
+    expected = generate_authorized_batch(42, 1500, START, 7, FraudRates(40))
     assert out.read_bytes() == reference(tmp_path, expected)
 
 
@@ -111,4 +112,4 @@ def test_option_is_passed_as_fifth_positional(tmp_path, capsys, monkeypatch) -> 
     monkeypatch.setattr(cli, "generate_authorized_batch", fake)
     out = tmp_path / "l.jsonl"
     assert run(BASE + ["--salida", str(out), "--autorizar", "--fraude-por-mil", "5"], capsys)[0] == 0
-    assert seen == [(42, 1500, START, 7, 5)]
+    assert seen == [(42, 1500, START, 7, FraudRates(5))]
