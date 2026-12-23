@@ -76,6 +76,20 @@ def usual_amount(card: Card, channel: Channel) -> float:
     return median * AMOUNT_SCALE[currency] * card.spend_factor
 
 
+def draw_amount(rng: random.Random, card: Card, channel: Channel) -> int:
+    """Sortea el monto de una compra POS o ECOM de la tarjeta, con un solo sorteo lognormal.
+
+    La mediana es ``usual_amount(card, channel)`` y la dispersión, la del canal sin la del perfil
+    de gasto. Se redondea y se acota entre ``MIN_AMOUNT`` y el tope de la moneda de la tarjeta.
+    ATM no tiene mediana: lanza ``KeyError``.
+    """
+    _, sigma = _LOGNORMAL[channel]
+    mu = math.log(usual_amount(card, channel))
+    within = math.sqrt(sigma**2 - SPEND_SIGMA**2)
+    currency = CURRENCY_BY_COUNTRY[card.issuer.country]
+    return min(max(round(rng.lognormvariate(mu, within)), MIN_AMOUNT), max_amount(currency))
+
+
 _ACCEPTORS_BY_CHANNEL: dict[Channel, tuple[Acceptor, ...]] = {
     channel: tuple(a for a in ACCEPTORS if a.channel is channel) for channel, _ in CHANNEL_WEIGHTS
 }
@@ -174,10 +188,7 @@ def generate_transactions(
         if channel is Channel.ATM:
             amount = rng.choices(ATM_AMOUNTS[currency], cum_weights=atm_cum)[0]
         else:
-            _, sigma = _LOGNORMAL[channel]
-            mu = math.log(usual_amount(card, channel))
-            within = math.sqrt(sigma**2 - SPEND_SIGMA**2)
-            amount = min(max(round(rng.lognormvariate(mu, within)), MIN_AMOUNT), max_amount(currency))
+            amount = draw_amount(rng, card, channel)
         response = rng.choices(response_codes, cum_weights=response_cum)[0]
         auth_code = f"{rng.randrange(10**6):06d}" if response == "00" else None
         drafts.append(
