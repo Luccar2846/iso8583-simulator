@@ -15,6 +15,7 @@ en un archivo de log (directorio de ``ISO8583SIM_LOG_DIR`` o ``<temporal>/iso858
 import argparse
 import os
 import re
+import stat
 import sys
 import tempfile
 import traceback
@@ -31,7 +32,7 @@ from iso8583sim.usecases.fraud import inject_fraud
 from iso8583sim.usecases.export import export_batch_jsonl
 from iso8583sim.usecases.export_reversals import export_reversals_jsonl
 from iso8583sim.usecases.reversals import generate_reversals
-from iso8583sim.features.export import ExportError
+from iso8583sim.features.export import ExportError, path_mode
 from iso8583sim.features.generation import InvalidParameterError
 
 EXIT_OK = 0
@@ -110,9 +111,11 @@ def _destination_error(path: str, overwrite: bool) -> str | None:
         return f"el destino contiene el carácter NUL: {path!r}"
     destination = Path(path)
     try:
-        if not destination.parent.is_dir():
+        parent_mode = path_mode(destination.parent)
+        if parent_mode is None or not stat.S_ISDIR(parent_mode):
             return f"el directorio padre no existe: {path}"
-        if destination.exists() and (not overwrite or not destination.is_file()):
+        mode = path_mode(destination)
+        if mode is not None and (not overwrite or not stat.S_ISREG(mode)):
             return f"el destino ya existe y no se puede sobrescribir: {path}"
     except OSError as exc:
         return f"el destino no es utilizable: {path!r}: {exc}"
