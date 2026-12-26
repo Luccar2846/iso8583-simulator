@@ -1,11 +1,16 @@
 """Escritura atómica de líneas JSON (JSONL) a partir de diccionarios genéricos."""
 
+import errno
 import json
 import os
+import stat
 from collections.abc import Iterable
 from pathlib import Path
 
 from iso8583sim.shared import Iso8583SimError
+
+
+_MISSING_ERRNOS = frozenset({errno.ENOENT, errno.ENOTDIR, errno.ELOOP})
 
 
 class ExportError(Iso8583SimError):
@@ -14,6 +19,20 @@ class ExportError(Iso8583SimError):
     def __init__(self, message: str, parameter: str | None = None) -> None:
         super().__init__(message)
         self.parameter = parameter
+
+
+def path_mode(path: Path) -> int | None:
+    """Devuelve ``st_mode`` de ``path`` (siguiendo enlaces) o ``None`` si la ruta no existe.
+
+    «No existe» son solo los ``OSError`` con ``errno`` ENOENT, ENOTDIR o ELOOP. Cualquier otro
+    ``OSError`` (por ejemplo, permiso denegado) se propaga tal cual.
+    """
+    try:
+        return path.stat().st_mode
+    except OSError as exc:
+        if exc.errno in _MISSING_ERRNOS:
+            return None
+        raise
 
 
 def _validate_destination(path: object, overwrite: object) -> Path:
@@ -28,9 +47,11 @@ def _validate_destination(path: object, overwrite: object) -> Path:
         raise ExportError("path no puede contener el carácter NUL", parameter="path")
     destination = Path(path)
     try:
-        if not destination.parent.is_dir():
+        parent_mode = path_mode(destination.parent)
+        if parent_mode is None or not stat.S_ISDIR(parent_mode):
             raise ExportError("el directorio padre de path no existe", parameter="path")
-        if destination.exists() and (not overwrite or not destination.is_file()):
+        mode = path_mode(destination)
+        if mode is not None and (not overwrite or not stat.S_ISREG(mode)):
             raise ExportError(
                 "el destino ya existe (y no se puede o no se debe sobrescribir)", parameter="path"
             )
