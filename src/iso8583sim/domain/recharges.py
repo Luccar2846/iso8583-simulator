@@ -1,6 +1,6 @@
 """Reglas de las recargas y de la compra de paquetes: causas de respuesta, códigos neutros y saldo en memoria."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from enum import Enum
 
 from iso8583sim.features.generation import InvalidParameterError
@@ -81,6 +81,22 @@ class Operation:
     amount: int
     merchant: str
     package: str | None
+    transmitted_at: str
+    local_time: str
+    local_date: str
+    trace: str
+
+
+@dataclass(frozen=True)
+class Reversal:
+    """Reverso: los seis datos de la operación original y los tres tiempos del propio reverso."""
+
+    kind: OperationKind
+    dn: str
+    amount: int
+    merchant: str
+    original_trace: str
+    original_transmitted_at: str
     transmitted_at: str
     local_time: str
     local_date: str
@@ -167,8 +183,8 @@ def _check_catalog(catalog: object) -> None:
             raise InvalidParameterError(f"{name} no es válido en el catálogo", parameter=name)
 
 
-def _operation_field_ok(operation: Operation, name: str) -> bool:
-    """Verdadero si el campo de la operación tiene el tipo que pide el contrato."""
+def _operation_field_ok(operation: Operation | Reversal, name: str) -> bool:
+    """Verdadero si el campo de la operación o del reverso tiene el tipo que pide el contrato."""
     value = getattr(operation, name)
     if name == "kind":
         return type(value) is OperationKind
@@ -183,11 +199,27 @@ def _check_operation(operation: object, fault: object) -> None:
     """Valida la operación campo por campo y luego la falla forzada."""
     if type(operation) is not Operation:
         raise InvalidParameterError("operation debe ser una Operation", parameter="operation")
-    for name in ("kind", "dn", "amount", "merchant", "package", "transmitted_at", "local_time", "local_date"):
+    names = ("kind", "dn", "amount", "merchant", "package", "transmitted_at", "local_time", "local_date", "trace")
+    for name in names:
         if not _operation_field_ok(operation, name):
             raise InvalidParameterError(f"{name} no es válido en la operación", parameter=name)
+    _check_fault(fault)
+
+
+def _check_fault(fault: object) -> None:
+    """La falla forzada es ``None`` o una de las dos causas de indisponibilidad."""
     if fault is not None and fault is not Cause.PLATFORM_UNAVAILABLE and fault is not Cause.DATABASE_UNAVAILABLE:
         raise InvalidParameterError("fault debe ser platform_unavailable o database_unavailable", parameter="fault")
+
+
+def _check_reversal(reversal: object, fault: object) -> None:
+    """Valida el reverso campo por campo, en el orden de la clase, y luego la falla forzada."""
+    if type(reversal) is not Reversal:
+        raise InvalidParameterError("reversal debe ser un Reversal", parameter="reversal")
+    for field in fields(Reversal):
+        if not _operation_field_ok(reversal, field.name):
+            raise InvalidParameterError(f"{field.name} no es válido en el reverso", parameter=field.name)
+    _check_fault(fault)
 
 
 def _valid_date(text: str) -> bool:
@@ -201,8 +233,8 @@ def _valid_time(text: str) -> bool:
     return int(text[:2]) < 24 and int(text[2:4]) < 60 and int(text[4:]) < 60
 
 
-def _datetime_is_valid(operation: Operation) -> bool:
-    """Los tres campos de tiempo, cada uno por separado."""
+def _datetime_is_valid(operation: Operation | Reversal) -> bool:
+    """Los tres campos de tiempo de la operación o del reverso, cada uno por separado."""
     return (
         _is_digits(operation.transmitted_at, 10, 10)
         and _valid_date(operation.transmitted_at[:4])
@@ -211,6 +243,20 @@ def _datetime_is_valid(operation: Operation) -> bool:
         and _valid_time(operation.local_time)
         and _is_digits(operation.local_date, 4, 4)
         and _valid_date(operation.local_date)
+    )
+
+
+def _original_key(source: Operation | Reversal) -> tuple[OperationKind, str, int, str, str, str]:
+    """Los seis datos que identifican la operación original de un reverso."""
+    if isinstance(source, Operation):
+        return (source.kind, source.dn, source.amount, source.merchant, source.trace, source.transmitted_at)
+    return (
+        source.kind,
+        source.dn,
+        source.amount,
+        source.merchant,
+        source.original_trace,
+        source.original_transmitted_at,
     )
 
 
@@ -224,6 +270,8 @@ class Platform:
         self._prices = {p.code: p.price for p in catalog.packages}
         self._amounts = frozenset(catalog.recharge_amounts)
         self._blocked = frozenset(catalog.blocked_merchants)
+        # por original: aprobaciones que aún admiten reverso (0 si ya se reversaron todas)
+        self._pending: dict[tuple[OperationKind, str, int, str, str, str], int] = {}
 
     def balance(self, dn: str) -> int:
         """Saldo actual del número; ``KeyError`` si no está dado de alta."""
@@ -263,4 +311,25 @@ class Platform:
             return Cause.INSUFFICIENT_BALANCE
         sign = 1 if operation.kind is OperationKind.RECHARGE else -1
         self._balances[operation.dn] += sign * operation.amount
+        key = _original_key(operation)
+        self._pending[key] = self._pending.get(key, 0) + 1
+        return Cause.APPROVED
+
+    def reverse(self, reversal: Reversal, fault: Cause | None = None) -> Cause:
+        """Decide un reverso comparándolo con las operaciones aprobadas; solo el aprobado mueve el saldo."""
+        _check_reversal(reversal, fault)
+        if fault is not None:
+            return fault
+        if not _datetime_is_valid(reversal):
+            return Cause.INVALID_DATETIME
+        key = _original_key(reversal)
+        if key not in self._pending:
+            return Cause.REVERSAL_MISMATCH
+        if self._pending.get(key, 0) == 0:
+            return Cause.ALREADY_REVERSED
+        if reversal.kind is OperationKind.RECHARGE and reversal.amount > self._balances[reversal.dn]:
+            return Cause.INSUFFICIENT_BALANCE
+        sign = -1 if reversal.kind is OperationKind.RECHARGE else 1
+        self._balances[reversal.dn] += sign * reversal.amount
+        self._pending[key] -= 1
         return Cause.APPROVED
