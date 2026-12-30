@@ -42,6 +42,7 @@ def op(**changes: object) -> Operation:
         transmitted_at="0102030405",
         local_time="030405",
         local_date="0102",
+        trace="000001",
     )
     return dataclasses.replace(base, **changes)
 

@@ -68,6 +68,7 @@ def operation(**changes: object) -> Operation:
         transmitted_at="0102030405",
         local_time="030405",
         local_date="0102",
+        trace="000001",
     )
     return dataclasses.replace(base, **changes)
 
@@ -102,6 +103,7 @@ def test_dataclasses_are_frozen_with_ordered_fields() -> None:
         "transmitted_at",
         "local_time",
         "local_date",
+        "trace",
     ]
     samples = (Subscriber("1", 1), Package("P", 1), catalog(), operation())
     for sample in samples:
