@@ -17,6 +17,7 @@ from iso8583sim.features.export import ExportError
 from iso8583sim.features.generation import InvalidParameterError
 from iso8583sim.shared import Iso8583SimError
 from iso8583sim.domain.authorizer import InvalidAccountError, InvalidRequestError
+from iso8583sim.domain.recharge_messages import RechargeRequestError
 from iso8583sim.usecases.batch import BatchError
 
 # (clase, módulo donde se define, bases exactas en orden)
@@ -37,6 +38,11 @@ EXPECTED_BASES = {
     "InvalidRequestError": (
         InvalidRequestError,
         "iso8583sim.domain.authorizer",
+        (Iso8583SimError, ValueError),
+    ),
+    "RechargeRequestError": (
+        RechargeRequestError,
+        "iso8583sim.domain.recharge_messages",
         (Iso8583SimError, ValueError),
     ),
     "_LoteExit": (_LoteExit, "iso8583sim.app.cli", (Iso8583SimError,)),
@@ -157,5 +163,5 @@ def test_layer_directories_have_the_expected_files() -> None:
 
     assert py_files("app") == {"__init__.py", "cli.py", "main.py"}
     assert py_files("usecases") == {"__init__.py", "batch_authorization.py", "fraud.py"} | {m + ".py" for m in MOVED_MODULES}
-    assert py_files("domain") == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "fraud.py", "recharges.py", "reversals.py"}
+    assert py_files("domain") == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "fraud.py", "recharge_messages.py", "recharges.py", "reversals.py"}
     assert py_files("shared") == {"__init__.py", "errors.py"}

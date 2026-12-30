@@ -107,6 +107,7 @@ name = "Dominio por capas"
 type = "layers"
 containers = ["iso8583sim.domain"]
 layers = [
+    "recharge_messages",
     "reversals | accounts | fraud | recharges",
     "batch | authorizer",
 ]

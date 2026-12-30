@@ -1,6 +1,6 @@
-"""Reglas de las recargas y de la compra de paquetes: causas de respuesta, códigos neutros y saldo en memoria."""
+"""Reglas de las recargas, de la compra de paquetes y de sus reversos: causas de respuesta, códigos neutros y saldo en memoria."""
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from enum import Enum
 
 from iso8583sim.features.generation import InvalidParameterError
@@ -50,7 +50,7 @@ _DAYS_IN_MONTH = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 class Subscriber:
     """Número (DN) dado de alta y su saldo en unidades menores."""
 
-    dn: str
+    dn: str = field(repr=False)
     balance: int
 
 
@@ -77,7 +77,7 @@ class Operation:
     """Operación ya leída. Fechas como texto: ``MMDDhhmmss``, ``hhmmss`` y ``MMDD``."""
 
     kind: OperationKind
-    dn: str
+    dn: str = field(repr=False)
     amount: int
     merchant: str
     package: str | None
@@ -92,7 +92,7 @@ class Reversal:
     """Reverso: los seis datos de la operación original y los tres tiempos del propio reverso."""
 
     kind: OperationKind
-    dn: str
+    dn: str = field(repr=False)
     amount: int
     merchant: str
     original_trace: str
@@ -216,9 +216,9 @@ def _check_reversal(reversal: object, fault: object) -> None:
     """Valida el reverso campo por campo, en el orden de la clase, y luego la falla forzada."""
     if type(reversal) is not Reversal:
         raise InvalidParameterError("reversal debe ser un Reversal", parameter="reversal")
-    for field in fields(Reversal):
-        if not _operation_field_ok(reversal, field.name):
-            raise InvalidParameterError(f"{field.name} no es válido en el reverso", parameter=field.name)
+    for item in fields(Reversal):
+        if not _operation_field_ok(reversal, item.name):
+            raise InvalidParameterError(f"{item.name} no es válido en el reverso", parameter=item.name)
     _check_fault(fault)
 
 
@@ -275,6 +275,8 @@ class Platform:
 
     def balance(self, dn: str) -> int:
         """Saldo actual del número; ``KeyError`` si no está dado de alta."""
+        if dn not in self._balances:
+            raise KeyError("dn no está dado de alta")
         return self._balances[dn]
 
     def _bad_package(self, operation: Operation) -> bool:

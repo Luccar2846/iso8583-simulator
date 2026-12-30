@@ -44,6 +44,19 @@ EXPECTED_NAMES = {
         "choose_bursts",
         "burst_record",
     },
+    "domain/recharge_messages.py": {
+        "RechargeRequestError",
+        "RechargeAnswer",
+        "RechargeResponder",
+        "_RESPONSE_MTI",
+        "_COPIED_FIELDS",
+        "_KINDS",
+        "_ORIGINAL_MTI",
+        "_NO_TRACE",
+        "_check_request",
+        "_read_operation",
+        "_read_reversal",
+    },
     "domain/recharges.py": {
         "Cause",
         "OperationKind",
@@ -160,6 +173,7 @@ def test_domain_and_usecases_files_are_exactly_the_expected() -> None:
         "authorizer.py",
         "batch.py",
         "fraud.py",
+        "recharge_messages.py",
         "recharges.py",
         "reversals.py",
     }
@@ -268,6 +282,7 @@ def test_contract_configuration_keeps_exact_lists() -> None:
     ]
     assert contracts["Dominio por capas"]["containers"] == ["iso8583sim.domain"]
     assert contracts["Dominio por capas"]["layers"] == [
+        "recharge_messages",
         "reversals | accounts | fraud | recharges",
         "batch | authorizer",
     ]

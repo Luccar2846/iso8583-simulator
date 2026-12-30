@@ -151,6 +151,12 @@ CASOS = [
         (DOMINIO,),
     ),
     (
+        "domain.recharges->domain.recharge_messages",
+        "domain/recharges.py",
+        "iso8583sim.domain.recharge_messages",
+        (DOMINIO,),
+    ),
+    (
         "domain.batch->domain.reversals",
         "domain/batch.py",
         "iso8583sim.domain.reversals",
