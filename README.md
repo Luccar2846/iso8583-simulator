@@ -84,7 +84,7 @@ Las capas, de mayor a menor, son `app > usecases > domain > features > shared`; 
 
 - `iso8583sim.app`: puntos de entrada (la CLI `iso8583sim` y la API con `GET /health`).
 - `iso8583sim.usecases`: casos de uso: ejecutan el lote, hacen la ida y vuelta por el códec y exportan (lote, reversos, autorización del lote y exportaciones).
-- `iso8583sim.domain`: reglas del simulador que combinan features, sin E/S: registro del lote y mapeo 0200/0210, autorizador, reglas de los reversos y cuentas sintéticas.
+- `iso8583sim.domain`: reglas del simulador que combinan features, sin E/S: registro del lote y mapeo 0200/0210, autorizador, reglas de los reversos, cuentas sintéticas y reglas de recargas y compra de paquetes.
 - `iso8583sim.features`: funcionalidades independientes entre sí (códec, generación y exportación).
 - `iso8583sim.shared`: elementos comunes a todas las capas; hoy, la raíz de errores `Iso8583SimError`.
 
@@ -95,7 +95,7 @@ La composición entre features ocurre en `domain` y `usecases`, nunca dentro de 
 - `Capas del paquete`: impide que una capa importe de otra superior (por ejemplo, `domain` de `usecases` o `features` de `app`).
 - `Features independientes`: impide que el códec, la generación y la exportación se importen entre sí.
 - `Casos de uso por capas`: ordena los casos de uso (`export` y `export_reversals` arriba, `reversals` y `batch_authorization` debajo, después `fraud`, y `batch` abajo; los de un mismo nivel no se importan entre sí) e impide los imports hacia arriba.
-- `Dominio por capas`: ordena el dominio (`reversals`, `accounts` y `fraud` arriba, `batch` y `authorizer` abajo; los de un mismo nivel no se importan entre sí).
+- `Dominio por capas`: ordena el dominio (`reversals`, `accounts`, `fraud` y `recharges` arriba, `batch` y `authorizer` abajo; los de un mismo nivel no se importan entre sí).
 - `Autorizador solo depende del codec`: impide que el autorizador importe la generación o la exportación.
 - `Reversos no dependen de ninguna exportacion`: impide que el caso de uso de reversos importe `iso8583sim.features.export`.
 - `Autorizacion del lote no depende de ninguna exportacion`: impide que la autorización del lote importe `iso8583sim.features.export`.

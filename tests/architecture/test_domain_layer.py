@@ -44,6 +44,33 @@ EXPECTED_NAMES = {
         "choose_bursts",
         "burst_record",
     },
+    "domain/recharges.py": {
+        "Cause",
+        "OperationKind",
+        "NEUTRAL_CODES",
+        "MAX_OPERATION_AMOUNT",
+        "_DAYS_IN_MONTH",
+        "Subscriber",
+        "Package",
+        "Catalog",
+        "Operation",
+        "_is_int",
+        "_is_text",
+        "_is_digits",
+        "_bad_code",
+        "response_codes",
+        "_subscribers_ok",
+        "_packages_ok",
+        "_amounts_ok",
+        "_merchants_ok",
+        "_check_catalog",
+        "_operation_field_ok",
+        "_check_operation",
+        "_valid_date",
+        "_valid_time",
+        "_datetime_is_valid",
+        "Platform",
+    },
     "domain/reversals.py": {
         "REVERSAL_REQUEST_MTI",
         "REVERSAL_RESPONSE_MTI",
@@ -123,7 +150,15 @@ def test_domain_init_is_only_a_docstring() -> None:
 
 def test_domain_and_usecases_files_are_exactly_the_expected() -> None:
     domain = {p.name for p in (PACKAGE / "domain").glob("*.py")}
-    assert domain == {"__init__.py", "accounts.py", "authorizer.py", "batch.py", "fraud.py", "reversals.py"}
+    assert domain == {
+        "__init__.py",
+        "accounts.py",
+        "authorizer.py",
+        "batch.py",
+        "fraud.py",
+        "recharges.py",
+        "reversals.py",
+    }
     usecases = {p.name for p in (PACKAGE / "usecases").glob("*.py")}
     assert usecases == {
         "__init__.py",
@@ -229,7 +264,7 @@ def test_contract_configuration_keeps_exact_lists() -> None:
     ]
     assert contracts["Dominio por capas"]["containers"] == ["iso8583sim.domain"]
     assert contracts["Dominio por capas"]["layers"] == [
-        "reversals | accounts | fraud",
+        "reversals | accounts | fraud | recharges",
         "batch | authorizer",
     ]
     assert contracts["Autorizador solo depende del codec"]["source_modules"] == [
